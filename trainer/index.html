@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trainer Hub &middot; Azure Artifacts Signing</title>
+  <meta name="description" content="Trainer materials for the Azure Artifacts Signing workshop: invite text, pre-session checklist, 2-hour agenda, and shortcuts." />
+  <script>(function(){var t=localStorage.getItem("workshop-theme");document.documentElement.setAttribute("data-theme",(t==="light"||t==="dark")?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));})();</script>
+  <link rel="icon" type="image/svg+xml" href="../images/brand/artifact-signing-mark.svg" />
+  <link rel="stylesheet" href="../assets/site.css" />
+</head>
+<body data-root=".." data-active="trainer">
+  <div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="../index.html">Workshop Home</a><span class="sep">/</span><span>Trainer Hub</span>
+    </nav>
+
+    <header class="hero">
+      <h1>Trainer Hub</h1>
+      <p class="subtitle">Delivery materials for the 2-hour Azure Artifacts Signing workshop: invite text, pre-session checklist, agenda, and shortcuts.</p>
+      <div class="audience"><span>Trainers</span><span>Facilitators</span><span>Workshop owners</span></div>
+    </header>
+
+    <div class="layout">
+      <main class="content">
+        <section class="section-card reveal" id="invite-template">
+          <h2>Attendee Invite (Copy/Paste)</h2>
+          <p>Use this text in a calendar invite or email. Send it at least a week ahead so attendees can sort out subscriptions and identity validation.</p>
+          <pre class="code" data-lang="text">Azure Artifacts Signing - Developer Workshop (L300, ~2 hours)
+
+You're invited to a hands-on workshop on Azure Artifact Signing (formerly Trusted Signing),
+Microsoft's fully managed code signing service.
+
+What we will cover:
+- How code signing works and why short-lived certificates need time stamps
+- Artifact Signing accounts, identity validation, certificate profiles, and RBAC roles
+- Public Trust vs. Private Trust and choosing a certificate profile type
+- Signing integrations: SignTool, GitHub Actions, Azure DevOps, PowerShell
+- Pricing and what changed from Trusted Signing
+
+Hands-on labs:
+- Lab 01: Set up Artifact Signing and sign an executable with SignTool
+- Lab 02: Automate signing in GitHub Actions with a federated identity (no secrets)
+
+Who should attend:
+- Developers, DevOps/build engineers, integrators, and architects
+
+Before the session, please have:
+- A PAID Azure subscription (free, trial, and sponsored subscriptions are not supported)
+- Owner, or Contributor + User Access Administrator, on that subscription or a resource group
+- A Windows 10 (1809+), Windows 11, or Windows Server 2016+ machine with local admin rights
+- Azure CLI, PowerShell, Git, and a GitHub account
+- Identity validation: we will share a pre-validated subscription, OR start your own
+  identity validation in the Azure portal now - it is not instant
+
+Note: Artifact Signing bills a full month from account creation (Basic list price USD 9.99/month).
+
+Outcome:
+You leave able to set up Artifact Signing, sign and verify Windows binaries, and add signing to a CI/CD pipeline.</pre>
+        </section>
+
+        <section class="section-card reveal" id="pre-session">
+          <h2>Pre-Session Checklist</h2>
+          <ul class="checklist">
+            <li>Decide the identity validation approach. Recommended: one shared, paid subscription with a <strong>Completed</strong> identity validation, so attendees can create certificate profiles during Lab 01.</li>
+            <li>Confirm <code>Microsoft.CodeSigning</code> is registered in the shared subscription.</li>
+            <li>Give attendees Contributor and User Access Administrator on per-attendee resource groups, or pre-create one account per table.</li>
+            <li>Check that corporate proxies allow <code>*.codesigning.azure.net</code> and <code>timestamp.acs.microsoft.com</code>.</li>
+            <li>Run Lab 01 end to end on a clean machine within 48 hours of the session; UI labels and package names change.</li>
+            <li>Re-check the .NET runtime prerequisite on the signing integrations Learn page (.NET 8 support ends 2026-11-10).</li>
+          </ul>
+        </section>
+
+        <section class="section-card reveal" id="agenda">
+          <h2>Agenda and Timing</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Block</th><th>Content</th><th>Duration</th></tr></thead>
+            <tbody>
+              <tr><td>Opening</td><td><a href="../topics/overview.html">Overview</a> and <a href="../topics/code-signing-basics.html">How Code Signing Works</a></td><td>15 min</td></tr>
+              <tr><td>Design</td><td><a href="../topics/resources-and-roles.html">Resources and Roles</a>, <a href="../topics/trust-models.html">Trust Models</a></td><td>18 min</td></tr>
+              <tr><td>Operate</td><td><a href="../topics/certificate-management.html">Certificate Lifecycle</a>, <a href="../topics/signing-integrations.html">Signing Integrations</a>, <a href="../topics/pricing-and-changes.html">Pricing</a></td><td>20 min</td></tr>
+              <tr><td>Hands-on</td><td><a href="../labs/lab01-sign-with-signtool.html">Lab 01</a></td><td>40 min</td></tr>
+              <tr><td>Hands-on</td><td><a href="../labs/lab02-cicd-signing.html">Lab 02</a></td><td>25 min</td></tr>
+              <tr><td>Wrap-up</td><td>Q&amp;A, cleanup reminder, next steps</td><td>5 min</td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout"><strong>Note:</strong> Start the Client Tools install (Lab 01 Step 6) during the Operate block if Wi-Fi is slow; it downloads the Windows SDK components.</div>
+        </section>
+
+        <section class="section-card reveal" id="shortcuts">
+          <h2>Trainer Shortcuts</h2>
+          <ul>
+            <li><a href="detailed-training-guide.html">Detailed training guide</a></li>
+            <li><a href="../labs/index.html">Labs overview</a></li>
+            <li><a href="https://learn.microsoft.com/azure/artifact-signing/faq" target="_blank" rel="noopener">Artifact Signing FAQ</a></li>
+          </ul>
+        </section>
+      </main>
+
+      <aside class="toc" aria-label="Table of contents">
+        <h3>On This Page</h3>
+        <a href="#invite-template">Attendee Invite</a>
+        <a href="#pre-session">Pre-Session Checklist</a>
+        <a href="#agenda">Agenda and Timing</a>
+        <a href="#shortcuts">Shortcuts</a>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="../assets/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pricing and What Changed &middot; Azure Artifacts Signing</title>
+  <meta name="description" content="Compare the Artifact Signing Basic and Premium SKUs, understand how billing works, and map the old Trusted Signing tool names to their new Artifact Signing names." />
+  <script>(function(){var t=localStorage.getItem("workshop-theme");document.documentElement.setAttribute("data-theme",(t==="light"||t==="dark")?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));})();</script>
+  <link rel="icon" type="image/svg+xml" href="../images/brand/artifact-signing-mark.svg" />
+  <link rel="stylesheet" href="../assets/site.css" />
+</head>
+<body data-root=".." data-active="pricing-and-changes">
+  <div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="../index.html">Home</a><span class="sep">/</span><span>Topics</span><span class="sep">/</span><span>Pricing and What Changed</span>
+    </nav>
+
+    <header class="hero">
+      <h1>Pricing and What Changed</h1>
+      <p class="subtitle">Pick the right SKU, avoid billing surprises, and update scripts and pipelines that still use Trusted Signing names.</p>
+      <div class="badge-row"><span class="badge">Cost</span><span class="badge">Migration</span><span class="badge">~5 min</span></div>
+    </header>
+
+    <div class="layout">
+      <main class="content">
+        <section id="pricing" class="section-card reveal">
+          <h2>Pricing</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th></th><th>Basic</th><th>Premium</th></tr></thead>
+            <tbody>
+              <tr><td>Base price (monthly)</td><td>USD 9.99</td><td>USD 99.99</td></tr>
+              <tr><td>Included signatures per month</td><td>5,000</td><td>100,000</td></tr>
+              <tr><td>Price after quota</td><td colspan="2">USD 0.005 per signature</td></tr>
+              <tr><td>Certificate profiles</td><td>1 of each profile type</td><td>10 of each profile type</td></tr>
+              <tr><td>Signing</td><td colspan="2">Public and Private Trust</td></tr>
+            </tbody>
+          </table></div>
+          <div class="formula">Monthly cost = base price + max(0, signatures &minus; included quota) &times; overage price</div>
+          <p>For example, a Basic account that signs 6,000 files in a month costs 9.99 + (1,000 &times; 0.005) = USD 14.99.</p>
+          <div class="callout warning"><strong>Important:</strong> Billing starts as soon as you create an account and isn't pro-rated. You pay the full monthly amount for the SKU regardless of when you start using it.</div>
+          <div class="callout"><strong>Note:</strong> Free, trial, and sponsored Azure subscriptions aren't supported. You need a pay-as-you-go or enterprise agreement subscription.</div>
+          <p class="diagram-caption">List prices in USD (global meter), verified with the Azure Retail Prices API on 2026-10-29. Your agreement, currency, and date of purchase can change the price.</p>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://azure.microsoft.com/pricing/details/artifact-signing/" target="_blank" rel="noopener">Artifact Signing pricing</a> &middot; <a href="https://learn.microsoft.com/azure/artifact-signing/faq#can-i-use-artifact-signing-with-a-free--trial--or-sponsored-azure-subscription" target="_blank" rel="noopener">Supported subscription types</a></div>
+        </section>
+
+        <section id="choose-sku" class="section-card reveal">
+          <h2>How to Choose a SKU</h2>
+          <div class="cheat">
+            <div class="cheat-item tone-green"><h3>Basic</h3><p>Individual developers, small teams, and workshops. One Public Trust, one Test, and one Private Trust profile cover most needs.</p></div>
+            <div class="cheat-item tone-orange"><h3>Premium</h3><p>Organizations with many products or teams that need several profiles of the same type, or that sign more than about 23,000 files a month.</p></div>
+          </div>
+          <div class="takeaway">
+            <h3>Key takeaway</h3>
+            <p>Basic is cheaper until overage on more than roughly 18,000 extra signatures reaches the USD 90 price gap; beyond that, or when you need more than one profile per type, choose Premium.</p>
+          </div>
+        </section>
+
+        <section id="what-changed" class="section-card reveal">
+          <h2>What Changed from Trusted Signing</h2>
+          <p>Trusted Signing was renamed Artifact Signing. The service, existing accounts, certificate profiles, billing, and the time stamp URL keep working. Update package names, installer IDs, and pipeline tasks to the new names.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Item</th><th>Before (Trusted Signing)</th><th>Now (Artifact Signing)</th></tr></thead>
+            <tbody>
+              <tr><td>dlib NuGet package</td><td><code>Microsoft.Trusted.Signing.Client</code></td><td><code>Microsoft.ArtifactSigning.Client</code></td></tr>
+              <tr><td>Client Tools (WinGet ID)</td><td><code>Microsoft.Azure.TrustedSigningClientTools</code></td><td><code>Microsoft.Azure.ArtifactSigningClientTools</code></td></tr>
+              <tr><td>Azure CLI extension</td><td>Trusted Signing extension</td><td><code>az extension add --name artifact-signing</code>, commands under <code>az artifact-signing</code></td></tr>
+              <tr><td>Azure PowerShell</td><td>Trusted Signing cmdlets</td><td><code>Az.ArtifactSigning</code> module, for example <code>New-AzArtifactSigningAccount</code></td></tr>
+              <tr><td>Azure DevOps task</td><td>Trusted Signing task</td><td>Artifact Signing task: <code>AzureArtifactSigning@&lt;version&gt;</code> on Learn, <code>ArtifactSigning@1</code> in the Marketplace examples</td></tr>
+              <tr><td>GitHub Action</td><td>Trusted Signing action</td><td><code>azure/artifact-signing-action</code></td></tr>
+              <tr><td>Portal</td><td><strong>Trusted Signing Accounts</strong></td><td><strong>Artifact Signing Accounts</strong></td></tr>
+              <tr><td>Resource provider and endpoints</td><td colspan="2">Unchanged: <code>Microsoft.CodeSigning</code> and <code>https://&lt;region&gt;.codesigning.azure.net</code></td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout success"><strong>Tip:</strong> Search your repositories and build images for <code>Trusted.Signing</code>, <code>TrustedSigning</code>, and <code>trusted-signing</code> to find references to update.</div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/how-to-signing-integrations" target="_blank" rel="noopener">Set up signing integrations</a> &middot; <a href="https://learn.microsoft.com/azure/artifact-signing/quickstart" target="_blank" rel="noopener">Quickstart: Set up Artifact Signing</a></div>
+        </section>
+
+        <section id="next" class="section-card reveal">
+          <h2>Next Steps</h2>
+          <p>You have the concepts. Head to the <a href="../labs/index.html">labs</a> to set up an account and sign your first binary.</p>
+        </section>
+
+        <nav class="pager" aria-label="Workshop pagination">
+          <a class="prev" href="signing-integrations.html"><small>Previous</small><strong>&larr; Signing Integrations</strong></a>
+          <a class="next" href="../labs/index.html"><small>Next</small><strong>Labs Overview &rarr;</strong></a>
+        </nav>
+      </main>
+
+      <aside class="toc" aria-label="Table of contents">
+        <h3>On This Page</h3>
+        <a href="#pricing">Pricing</a>
+        <a href="#choose-sku">How to Choose a SKU</a>
+        <a href="#what-changed">What Changed</a>
+        <a href="#next">Next Steps</a>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="../assets/site.js"></script>
+</body>
+</html>

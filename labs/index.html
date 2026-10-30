@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hands-on Labs &middot; Azure Artifacts Signing</title>
+  <meta name="description" content="Guided Artifact Signing labs: set up an account and sign with SignTool, then automate signing in GitHub Actions or Azure Pipelines with no stored secrets." />
+  <script>(function(){var t=localStorage.getItem("workshop-theme");document.documentElement.setAttribute("data-theme",(t==="light"||t==="dark")?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));})();</script>
+  <link rel="icon" type="image/svg+xml" href="../images/brand/artifact-signing-mark.svg" />
+  <link rel="stylesheet" href="../assets/site.css" />
+</head>
+<body data-root=".." data-active="labs">
+  <div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="../index.html">Home</a><span class="sep">/</span><span>Labs</span>
+    </nav>
+
+    <header class="hero">
+      <h1>Hands-on Labs</h1>
+      <p class="subtitle">Set up Artifact Signing, sign your first executable, and then automate signing in a CI/CD pipeline.</p>
+      <div class="badge-row"><span class="badge">2 guided labs</span><span class="badge">Azure portal + GitHub Actions</span><span class="badge">~65 min</span></div>
+    </header>
+
+    <div class="layout">
+      <main class="content">
+        <section id="choose" class="section-card reveal">
+          <h2>Choose Your Path</h2>
+          <p>Complete the labs in order. Lab 02 reuses the account and certificate profile you create in Lab 01.</p>
+          <div class="callout warning"><strong>Before you begin:</strong> Artifact Signing bills a full month as soon as you create an account. Use one Basic account for both labs, and delete the lab resource group when you finish.</div>
+        </section>
+
+        <section id="catalog" class="section-card reveal">
+          <h2>Lab Catalog</h2>
+          <div class="cheat">
+            <div class="cheat-item tone-green">
+              <h3><a href="lab01-sign-with-signtool.html">Lab 01: Set Up Artifact Signing and Sign with SignTool</a></h3>
+              <p>Register the resource provider, create an account, assign roles, create a certificate profile, install the Client Tools, and sign and verify an executable.</p>
+              <p><strong>Tool:</strong> Azure portal + PowerShell &middot; <strong>Time:</strong> ~40 min</p>
+            </div>
+            <div class="cheat-item tone-purple">
+              <h3><a href="lab02-cicd-signing.html">Lab 02: Automate Signing in CI/CD</a></h3>
+              <p>Sign every build in GitHub Actions through a federated managed identity scoped to one certificate profile, with an Azure Pipelines equivalent.</p>
+              <p><strong>Tool:</strong> GitHub Actions + Azure CLI &middot; <strong>Time:</strong> ~25 min</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="prerequisites" class="section-card reveal">
+          <h2>Common Prerequisites</h2>
+          <ul>
+            <li>A <strong>paid</strong> Azure subscription. Free, trial, and sponsored subscriptions aren't supported.</li>
+            <li>Owner, or Contributor plus User Access Administrator, on the subscription or lab resource group.</li>
+            <li>A <strong>Completed</strong> identity validation in that subscription, or time to complete one before Lab 01 Step 5.</li>
+            <li>A Windows 10 version 1809 or later, Windows 11, or Windows Server 2016 or later machine with local administrator rights.</li>
+            <li>Azure CLI, PowerShell, Git, and a GitHub account (Lab 02).</li>
+            <li>A unique suffix for the globally unique account name, such as your initials plus four digits.</li>
+          </ul>
+          <div class="takeaway"><h3>Security</h3><p>Grant the Artifact Signing Certificate Profile Signer role at the narrowest scope that works, and use federated workload identities in pipelines. Never store client secrets or credentials in source control.</p></div>
+        </section>
+
+        <nav class="pager" aria-label="Workshop pagination">
+          <a class="prev" href="../topics/pricing-and-changes.html"><small>Previous</small><strong>&larr; Pricing and What Changed</strong></a>
+          <a class="next" href="lab01-sign-with-signtool.html"><small>Start the labs</small><strong>Lab 01: Set Up and Sign with SignTool &rarr;</strong></a>
+        </nav>
+      </main>
+
+      <aside class="toc" aria-label="Table of contents">
+        <h3>On This Page</h3>
+        <a href="#choose">Choose Your Path</a>
+        <a href="#catalog">Lab Catalog</a>
+        <a href="#prerequisites">Common Prerequisites</a>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="../assets/site.js"></script>
+</body>
+</html>

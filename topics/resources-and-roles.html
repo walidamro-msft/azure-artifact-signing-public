@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resources and Roles &middot; Azure Artifacts Signing</title>
+  <meta name="description" content="Learn the Artifact Signing resource model: accounts, identity validations, certificate profiles, regions, naming rules, and the RBAC roles that control signing." />
+  <script>(function(){var t=localStorage.getItem("workshop-theme");document.documentElement.setAttribute("data-theme",(t==="light"||t==="dark")?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));})();</script>
+  <link rel="icon" type="image/svg+xml" href="../images/brand/artifact-signing-mark.svg" />
+  <link rel="stylesheet" href="../assets/site.css" />
+</head>
+<body data-root=".." data-active="resources-and-roles">
+  <div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="../index.html">Home</a><span class="sep">/</span><span>Topics</span><span class="sep">/</span><span>Resources and Roles</span>
+    </nav>
+
+    <header class="hero">
+      <h1>Resources and Roles</h1>
+      <p class="subtitle">Learn the three Artifact Signing resources, where you can create them, and which RBAC roles you need to validate an identity and to sign.</p>
+      <div class="badge-row"><span class="badge">Architecture</span><span class="badge">Security</span><span class="badge">~10 min</span></div>
+    </header>
+
+    <div class="layout">
+      <main class="content">
+        <section id="resource-types" class="section-card reveal">
+          <h2>Resource Types</h2>
+          <p>Artifact Signing is an Azure-native resource provider, <code>Microsoft.CodeSigning</code>. You register it once per subscription, then create resources in a resource group like any other Azure service.</p>
+          <div class="cheat">
+            <div class="cheat-item tone-blue"><h3>Artifact Signing account</h3><p>The logical container for identity validations and certificate profiles. It sets the region, the SKU (Basic or Premium), and an access boundary.</p></div>
+            <div class="cheat-item tone-gray"><h3>Identity validation</h3><p>Verifies your organization or individual identity. The verified values become the certificate subject, for example <code>CN=Contoso, O=Contoso, L=Redmond, S=Washington, C=US</code>.</p></div>
+            <div class="cheat-item tone-purple"><h3>Certificate profile</h3><p>The configuration that generates the certificates you sign with. It fixes the trust model and needs at least one completed identity validation.</p></div>
+          </div>
+          <div class="callout"><strong>Note:</strong> An identity validation is available at the subscription level and can be shared across all Artifact Signing accounts in that subscription.</div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/concept-resources-roles" target="_blank" rel="noopener">Artifact Signing resources and roles</a></div>
+        </section>
+
+        <section id="structure" class="section-card reveal">
+          <h2>Resource Structure</h2>
+          <p>A resource group can hold one or more accounts, and each account can hold one or more identity validations and certificate profiles. Most organizations need a single account; add more when you want separate access or tracking boundaries per product or team. You can also draw those boundaries at the certificate profile level.</p>
+          <div class="media-grid">
+            <figure class="media-panel">
+              <img src="../images/custom/resources-structure.png" alt="Hierarchy from management group to subscription to resource group, which holds a Basic and a Premium Artifact Signing account; each account contains identity validations and certificate profiles." loading="lazy" />
+              <figcaption>Notice that the Premium account holds more certificate profiles than the Basic account. SKU limits apply per account.</figcaption>
+            </figure>
+            <div class="diagram-wrap">
+              <pre class="mermaid">
+flowchart TD
+    SUB[Subscription] --> RG[Resource group]
+    RG --> ACC[Artifact Signing account]
+    ACC --> IV[Identity validation]
+    ACC --> CP1[Certificate profile: Public]
+    ACC --> CP2[Certificate profile: Test]
+    IV -.->|verified CN and O| CP1
+    IV -.-> CP2
+    class SUB,RG neutral
+    class ACC azure
+    class IV neutral
+    class CP1,CP2 accent
+              </pre>
+            </div>
+          </div>
+        </section>
+
+        <section id="regions" class="section-card reveal">
+          <h2>Regions and Endpoints</h2>
+          <p>You create the account in a supported region, and every certificate profile inherits that region. Signing clients must call the endpoint for that same region.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Region</th><th>Endpoint</th><th>Region</th><th>Endpoint</th></tr></thead>
+            <tbody>
+              <tr><td>Brazil South</td><td><code>https://brs.codesigning.azure.net</code></td><td>Poland Central</td><td><code>https://plc.codesigning.azure.net</code></td></tr>
+              <tr><td>Central US</td><td><code>https://cus.codesigning.azure.net</code></td><td>South Central US</td><td><code>https://scus.codesigning.azure.net</code></td></tr>
+              <tr><td>East US</td><td><code>https://eus.codesigning.azure.net</code></td><td>Switzerland North</td><td><code>https://swn.codesigning.azure.net</code></td></tr>
+              <tr><td>Japan East</td><td><code>https://jpe.codesigning.azure.net</code></td><td>West Central US</td><td><code>https://wcus.codesigning.azure.net</code></td></tr>
+              <tr><td>Korea Central</td><td><code>https://krc.codesigning.azure.net</code></td><td>West Europe</td><td><code>https://weu.codesigning.azure.net</code></td></tr>
+              <tr><td>North Central US</td><td><code>https://ncus.codesigning.azure.net</code></td><td>West US</td><td><code>https://wus.codesigning.azure.net</code></td></tr>
+              <tr><td>North Europe</td><td><code>https://neu.codesigning.azure.net</code></td><td>West US 2</td><td><code>https://wus2.codesigning.azure.net</code></td></tr>
+              <tr><td colspan="2"></td><td>West US 3</td><td><code>https://wus3.codesigning.azure.net</code></td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout warning"><strong>Important:</strong> A region and endpoint mismatch is the most common cause of <code>403 Forbidden</code> errors during signing.</div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/quickstart#azure-regions-that-support-artifact-signing" target="_blank" rel="noopener">Azure regions that support Artifact Signing</a> (15 regions, verified 2026-10-29)</div>
+        </section>
+
+        <section id="naming" class="section-card reveal">
+          <h2>Naming Rules</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Rule</th><th>Account name</th><th>Certificate profile name</th></tr></thead>
+            <tbody>
+              <tr><td>Length</td><td>3&ndash;24 alphanumeric characters</td><td>5&ndash;100 alphanumeric characters</td></tr>
+              <tr><td>Uniqueness</td><td>Globally unique</td><td>Unique within the account</td></tr>
+              <tr><td>Start and end</td><td colspan="2">Begin with a letter, end with a letter or number, no consecutive hyphens</td></tr>
+              <tr><td>Case</td><td colspan="2">Not case-sensitive (<code>ABC</code> is the same as <code>abc</code>)</td></tr>
+              <tr><td>Other</td><td>Rejected if it begins with <code>one</code></td><td>Inherits the account region</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+
+        <section id="roles" class="section-card reveal">
+          <h2>Roles</h2>
+          <p>Artifact Signing adds two roles that must be assigned explicitly. Standard Azure roles such as Owner and Contributor manage resources, but they <em>can't</em> sign or validate identities.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Role</th><th>Manage account</th><th>Manage profiles</th><th>Sign</th><th>View signing history</th><th>Manage role assignments</th><th>Manage identity validation</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Artifact Signing Identity Verifier</strong></td><td></td><td></td><td></td><td></td><td></td><td><span class="rating rating-best">Yes</span></td></tr>
+              <tr><td><strong>Artifact Signing Certificate Profile Signer</strong></td><td></td><td></td><td><span class="rating rating-best">Yes</span></td><td><span class="rating rating-best">Yes</span></td><td></td><td></td></tr>
+              <tr><td>Owner</td><td><span class="rating rating-good">Yes</span></td><td><span class="rating rating-good">Yes</span></td><td></td><td></td><td><span class="rating rating-good">Yes</span></td><td></td></tr>
+              <tr><td>Contributor</td><td><span class="rating rating-good">Yes</span></td><td><span class="rating rating-good">Yes</span></td><td></td><td></td><td></td><td></td></tr>
+              <tr><td>Reader</td><td><span class="rating rating-possible">View</span></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><td>User Access Administrator</td><td></td><td></td><td></td><td></td><td><span class="rating rating-good">Yes</span></td><td></td></tr>
+            </tbody>
+          </table></div>
+          <div class="cheat">
+            <div class="cheat-item tone-blue"><h3>To create resources</h3><p>At least <strong>Contributor</strong> on the account or resource group.</p></div>
+            <div class="cheat-item tone-gray"><h3>To validate identity</h3><p><strong>Artifact Signing Identity Verifier</strong>, plus at least Reader at subscription scope. Portal only.</p></div>
+            <div class="cheat-item tone-green"><h3>To sign</h3><p><strong>Artifact Signing Certificate Profile Signer</strong> on the account, or on a single certificate profile for finer control.</p></div>
+          </div>
+          <div class="callout success"><strong>Tip:</strong> Assign the Signer role to a pipeline's service principal or managed identity at the certificate profile scope. Each pipeline can then sign only with the profile it needs.</div>
+          <div class="takeaway">
+            <h3>Key takeaway</h3>
+            <p>Owning the account doesn't let you sign. Signing is a separate, explicitly granted permission that you scope as tightly as a single certificate profile.</p>
+          </div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/tutorial-assign-roles" target="_blank" rel="noopener">Tutorial: Assign roles in Artifact Signing</a></div>
+        </section>
+
+        <nav class="pager" aria-label="Workshop pagination">
+          <a class="prev" href="code-signing-basics.html"><small>Previous</small><strong>&larr; How Code Signing Works</strong></a>
+          <a class="next" href="trust-models.html"><small>Next</small><strong>Trust Models and Certificate Profiles &rarr;</strong></a>
+        </nav>
+      </main>
+
+      <aside class="toc" aria-label="Table of contents">
+        <h3>On This Page</h3>
+        <a href="#resource-types">Resource Types</a>
+        <a href="#structure">Resource Structure</a>
+        <a href="#regions">Regions and Endpoints</a>
+        <a href="#naming">Naming Rules</a>
+        <a href="#roles">Roles</a>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="../assets/site.js"></script>
+</body>
+</html>

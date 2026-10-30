@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trust Models and Certificate Profiles &middot; Azure Artifacts Signing</title>
+  <meta name="description" content="Compare the Public Trust and Private Trust models and choose the right certificate profile type: Public Trust, Test, VBS enclave, Private Trust, or CI policy." />
+  <script>(function(){var t=localStorage.getItem("workshop-theme");document.documentElement.setAttribute("data-theme",(t==="light"||t==="dark")?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));})();</script>
+  <link rel="icon" type="image/svg+xml" href="../images/brand/artifact-signing-mark.svg" />
+  <link rel="stylesheet" href="../assets/site.css" />
+</head>
+<body data-root=".." data-active="trust-models">
+  <div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="../index.html">Home</a><span class="sep">/</span><span>Topics</span><span class="sep">/</span><span>Trust Models and Certificate Profiles</span>
+    </nav>
+
+    <header class="hero">
+      <h1>Trust Models and Certificate Profiles</h1>
+      <p class="subtitle">Decide between Public Trust and Private Trust, then pick the certificate profile type that matches how your signed content is consumed.</p>
+      <div class="badge-row"><span class="badge">Design decision</span><span class="badge">Concepts</span><span class="badge">~8 min</span></div>
+    </header>
+
+    <div class="layout">
+      <main class="content">
+        <section id="what-is" class="section-card reveal">
+          <h2>What Is a Trust Model?</h2>
+          <div class="quote-card">
+            <p>A trust model defines the rules and mechanisms for validating digital signatures and ensuring the security of communications in a digital environment.</p>
+            <cite>Source: Microsoft Learn, Artifact Signing trust models</cite>
+          </div>
+          <p>The trust model decides <em>who</em> trusts your signature by default. Artifact Signing offers two models, and every identity validation and certificate profile belongs to exactly one of them. A Public Trust identity validation can back only Public Trust profiles, and a Private Trust validation can back only Private Trust profiles.</p>
+          <div class="cheat">
+            <div class="cheat-item tone-blue"><h3>Public Trust</h3><p>Certificates chain to Microsoft Identity Verification Root Certificate Authority 2020, which Windows trusts by default. Use it for anything you distribute publicly.</p></div>
+            <div class="cheat-item tone-purple"><h3>Private Trust</h3><p>The CA hierarchy isn't trusted by default anywhere. You opt in, typically through App Control for Business policies, for internal and line-of-business software.</p></div>
+          </div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/concept-trust-models" target="_blank" rel="noopener">Artifact Signing trust models</a></div>
+        </section>
+
+        <section id="profile-types" class="section-card reveal">
+          <h2>Certificate Profile Types</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Profile type</th><th>Trust model</th><th>Use it for</th><th>Default-trusted on Windows</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Public Trust</strong></td><td>Public</td><td>Publicly distributed apps, installers, and drivers; Smart App Control and SmartScreen</td><td><span class="chip chip-success">Yes</span></td></tr>
+              <tr><td><strong>Public Trust Test</strong></td><td>Public</td><td>Inner-loop dev and test builds</td><td><span class="chip chip-danger">No</span></td></tr>
+              <tr><td><strong>VBS Enclave</strong></td><td>Public</td><td>Virtualization-based security enclaves on Windows</td><td><span class="chip chip-info">Enclave scenario</span></td></tr>
+              <tr><td><strong>Private Trust</strong></td><td>Private</td><td>Internal and line-of-business apps, containers, App Control catalog files</td><td><span class="chip chip-danger">No</span></td></tr>
+              <tr><td><strong>Private Trust CI Policy</strong></td><td>Private</td><td>Signing App Control for Business code integrity (CI) policy files</td><td><span class="chip chip-danger">No</span></td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout"><strong>Note:</strong> Public Trust Test certificates carry the lifetime EKU (<code>1.3.6.1.4.1.311.10.3.13</code>), so their signatures stop validating when the certificate expires, even with a time stamp. Private Trust CI Policy is the only profile type without the code signing EKU.</div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/concept-resources-roles#certificate-profiles" target="_blank" rel="noopener">Certificate profiles</a></div>
+        </section>
+
+        <section id="identity-validation" class="section-card reveal">
+          <h2>Identity Validation Requirements</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th></th><th>Public identity validation</th><th>Private identity validation</th></tr></thead>
+            <tbody>
+              <tr><td>Who can apply</td><td>Organizations in the United States, Canada, the European Union, the United Kingdom, Australia, New Zealand, Japan, South Korea, Singapore, Switzerland, Norway, and Israel. Individual developers in the United States or Canada only.</td><td>No geographic restriction</td></tr>
+              <tr><td>What is verified</td><td>All identity values, per the Microsoft PKI Services Third-Party Certification Practice Statement</td><td>Minimal; tied to your Microsoft Entra tenant</td></tr>
+              <tr><td>Organization name</td><td>Your legal business entity</td><td>Defaults to your Microsoft Entra tenant name; you can add an organizational unit</td></tr>
+              <tr><td>Where</td><td colspan="2">Azure portal only (not the Azure CLI), with the <strong>Artifact Signing Identity Verifier</strong> role</td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout warning"><strong>Important:</strong> Public identity validation is a multi-step review with email verification, individual identity checks, and sometimes extra documents, so it isn't instant. Start it well before you need to sign. Email verification links expire after seven days, and identity validations expire too: renew when you get the reminders that start 60 days before expiry, or certificate renewal stops.</div>
+          <div class="callout"><strong>Note:</strong> For individual developers, identity details come from the Azure billing account, which must have an Account Type of <strong>Individual</strong>. Organization validation has no billing account type requirement.</div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/quickstart#create-an-identity-validation-request" target="_blank" rel="noopener">Create an identity validation request</a> &middot; <a href="https://learn.microsoft.com/azure/artifact-signing/faq#identity-validation" target="_blank" rel="noopener">Identity validation FAQ</a></div>
+        </section>
+
+        <section id="decision" class="section-card reveal">
+          <h2>How to Choose</h2>
+          <div class="diagram-wrap">
+            <pre class="mermaid">
+flowchart TD
+    Q1{Distributed publicly?} -->|Yes| Q2{Release build?}
+    Q2 -->|Yes| PT[Public Trust]
+    Q2 -->|No, dev or test| PTT[Public Trust Test]
+    Q1 -->|No, internal| Q3{Signing a CI policy?}
+    Q3 -->|Yes| CIP[Private Trust CI Policy]
+    Q3 -->|No| PRT[Private Trust]
+    Q1 -.->|VBS enclave| VBS[VBS Enclave]
+    class Q1,Q2,Q3 neutral
+    class PT success
+    class PTT warning
+    class CIP,PRT accent
+    class VBS azure
+            </pre>
+          </div>
+          <div class="takeaway">
+            <h3>Key takeaway</h3>
+            <p>Use Public Trust for anything leaving your organization, Public Trust Test for inner-loop builds, and Private Trust when you control the devices through App Control for Business.</p>
+          </div>
+        </section>
+
+        <nav class="pager" aria-label="Workshop pagination">
+          <a class="prev" href="resources-and-roles.html"><small>Previous</small><strong>&larr; Resources and Roles</strong></a>
+          <a class="next" href="certificate-management.html"><small>Next</small><strong>Certificate Lifecycle and Time Stamping &rarr;</strong></a>
+        </nav>
+      </main>
+
+      <aside class="toc" aria-label="Table of contents">
+        <h3>On This Page</h3>
+        <a href="#what-is">What Is a Trust Model?</a>
+        <a href="#profile-types">Certificate Profile Types</a>
+        <a href="#identity-validation">Identity Validation</a>
+        <a href="#decision">How to Choose</a>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="../assets/site.js"></script>
+</body>
+</html>

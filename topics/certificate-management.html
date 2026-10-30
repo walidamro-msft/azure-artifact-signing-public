@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Certificate Lifecycle and Time Stamping &middot; Azure Artifacts Signing</title>
+  <meta name="description" content="Understand 72-hour certificates, daily renewal, durable certificate profile EKUs, time stamp countersignatures, revocation, and the Windows trust scope." />
+  <script>(function(){var t=localStorage.getItem("workshop-theme");document.documentElement.setAttribute("data-theme",(t==="light"||t==="dark")?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));})();</script>
+  <link rel="icon" type="image/svg+xml" href="../images/brand/artifact-signing-mark.svg" />
+  <link rel="stylesheet" href="../assets/site.css" />
+</head>
+<body data-root=".." data-active="certificate-management">
+  <div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="../index.html">Home</a><span class="sep">/</span><span>Topics</span><span class="sep">/</span><span>Certificate Lifecycle and Time Stamping</span>
+    </nav>
+
+    <header class="hero">
+      <h1>Certificate Lifecycle and Time Stamping</h1>
+      <p class="subtitle">Learn why Artifact Signing certificates last only 72 hours, how to pin trust that survives daily renewal, and why every signature needs a time stamp.</p>
+      <div class="badge-row"><span class="badge">Security</span><span class="badge">Concepts</span><span class="badge">~8 min</span></div>
+    </header>
+
+    <div class="layout">
+      <main class="content">
+        <section id="short-lived" class="section-card reveal">
+          <h2>Short-Lived Certificates</h2>
+          <p>Artifact Signing renews certificates daily, and each certificate is valid for only 72 hours. Short lifetimes shrink the blast radius of misuse: if one certificate signs malware, Microsoft can revoke just that certificate, and only code signed with it on that day is affected.</p>
+          <div class="cheat">
+            <div class="cheat-item tone-green"><h3>Zero-touch lifecycle</h3><p>Keys are generated, stored, and used in FIPS 140-3 Level 3 hardware crypto modules managed by the service. Renewal happens automatically.</p></div>
+            <div class="cheat-item tone-teal"><h3>Full visibility</h3><p>Every certificate is logged in the portal with serial number, thumbprint, created and expiry dates, and status: <strong>Active</strong>, <strong>Expired</strong>, or <strong>Revoked</strong>.</p></div>
+            <div class="cheat-item tone-red"><h3>No key export</h3><p>You can't import or export private keys or certificates. Signing always goes through the service.</p></div>
+          </div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/concept-certificate-management#short-lived-certificates" target="_blank" rel="noopener">Short-lived certificates</a></div>
+        </section>
+
+        <section id="eku" class="section-card reveal">
+          <h2>Durable Identity with the Profile EKU</h2>
+          <p>Because the certificate changes every day, pinning trust to a thumbprint or public key breaks within days. Instead, each certificate profile gets its own custom Extended Key Usage (EKU) value that stays the same in every certificate the profile issues.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>EKU prefix</th><th>Identifies</th></tr></thead>
+            <tbody>
+              <tr><td><code>1.3.6.1.4.1.311.97.</code> + unique suffix</td><td>A specific Public Trust certificate profile</td></tr>
+              <tr><td><code>1.3.6.1.4.1.311.97.1.0</code></td><td>Any publicly trusted Artifact Signing certificate</td></tr>
+              <tr><td><code>1.3.6.1.4.1.311.97.1.3.1.</code> + suffix</td><td>A Private Trust identity validation</td></tr>
+              <tr><td><code>1.3.6.1.4.1.311.97.1.4.1.</code> + same suffix</td><td>The same Private Trust identity, for CI policy signing</td></tr>
+              <tr><td><code>1.3.6.1.5.5.7.3.3</code></td><td>Standard code signing (all types except Private Trust CI Policy)</td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout warning"><strong>Important:</strong> Deleting and recreating a certificate profile assigns a <em>new</em> EKU. Update any App Control policy or application that pinned the old EKU.</div>
+          <div class="callout"><strong>Note:</strong> Deleting a certificate profile doesn't revoke certificates it already issued; existing signatures stay valid.</div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/concept-certificate-management#certificate-profile-eku" target="_blank" rel="noopener">Certificate profile EKU</a></div>
+        </section>
+
+        <section id="timestamping" class="section-card reveal">
+          <h2>Time Stamp Countersignatures</h2>
+          <p>A signature made with a 72-hour certificate is only useful long-term if it carries an RFC 3161 time stamp. When the time stamp falls inside both the signing certificate's and the TSA certificate's validity periods, the signature stays valid after both expire, unless either is revoked.</p>
+          <div class="diagram-wrap">
+            <pre class="mermaid">
+flowchart LR
+    D1[Day 1: cert issued] --> S[Sign + time stamp]
+    S --> D4[Day 4: cert expires]
+    D4 --> Y[Years later: still valid]
+    S -.->|no time stamp| N[Invalid after day 3]
+    class D1 azure
+    class S success
+    class D4 warning
+    class Y success
+    class N danger
+            </pre>
+          </div>
+          <p>Use the generally available Artifact Signing TSA endpoint:</p>
+          <span class="code-label">Time stamp URL</span>
+          <pre class="code" data-lang="text">http://timestamp.acs.microsoft.com</pre>
+          <div class="callout"><strong>Note:</strong> Artifact Signing also supports integration with external time stamping services.</div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/concept-certificate-management#time-stamp-countersignatures" target="_blank" rel="noopener">Time stamp countersignatures</a></div>
+        </section>
+
+        <section id="revocation" class="section-card reveal">
+          <h2>Revocation and Monitoring</h2>
+          <p>Microsoft actively monitors Public Trust certificates for misuse and can revoke certificates or suspend accounts. You can also revoke certificates under profiles you own.</p>
+          <ul>
+            <li>Revocation is done in the Azure portal only, by thumbprint, and requires the Owner role on the subscription.</li>
+            <li>You pick a revocation date and time within the certificate's validity. Files signed with that certificate become invalid from that moment.</li>
+            <li>Revocation can't be reversed. Check the thumbprint and time before you confirm.</li>
+          </ul>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/how-to-cert-revocation" target="_blank" rel="noopener">Revoke a certificate profile in Artifact Signing</a></div>
+        </section>
+
+        <section id="trust-scope" class="section-card reveal">
+          <h2>Trust Scope Beyond Windows</h2>
+          <p>Artifact Signing code-signing CAs are scheduled for removal from the Common CA Database (CCADB), and Microsoft no longer includes them in the Trusted Root Program. They remain on the Windows Platform Trust List, so Windows continues to trust certificates that chain to them.</p>
+          <div class="callout warning"><strong>Important:</strong> If you ship to non-Windows platforms or tools that rely on CCADB-based trust stores, test signature validation on those targets before you depend on it.</div>
+          <div class="takeaway">
+            <h3>Key takeaway</h3>
+            <p>Always time stamp, pin trust to the profile EKU instead of a thumbprint, and treat certificate profiles as long-lived: recreating one changes your durable identity.</p>
+          </div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/concept-certificate-management" target="_blank" rel="noopener">Artifact Signing certificate management</a></div>
+        </section>
+
+        <nav class="pager" aria-label="Workshop pagination">
+          <a class="prev" href="trust-models.html"><small>Previous</small><strong>&larr; Trust Models and Certificate Profiles</strong></a>
+          <a class="next" href="signing-integrations.html"><small>Next</small><strong>Signing Integrations &rarr;</strong></a>
+        </nav>
+      </main>
+
+      <aside class="toc" aria-label="Table of contents">
+        <h3>On This Page</h3>
+        <a href="#short-lived">Short-Lived Certificates</a>
+        <a href="#eku">Durable Identity with the EKU</a>
+        <a href="#timestamping">Time Stamp Countersignatures</a>
+        <a href="#revocation">Revocation and Monitoring</a>
+        <a href="#trust-scope">Trust Scope Beyond Windows</a>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="../assets/site.js"></script>
+</body>
+</html>

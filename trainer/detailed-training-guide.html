@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Detailed Training Guide &middot; Azure Artifacts Signing</title>
+  <meta name="description" content="Module-by-module talk track for the Azure Artifacts Signing workshop, built from the deck speaker notes and verified against Microsoft Learn." />
+  <script>(function(){var t=localStorage.getItem("workshop-theme");document.documentElement.setAttribute("data-theme",(t==="light"||t==="dark")?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));})();</script>
+  <link rel="icon" type="image/svg+xml" href="../images/brand/artifact-signing-mark.svg" />
+  <link rel="stylesheet" href="../assets/site.css" />
+</head>
+<body data-root=".." data-active="trainer">
+  <div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="../index.html">Workshop Home</a><span class="sep">/</span><a href="index.html">Trainer Hub</a><span class="sep">/</span><span>Detailed Training Guide</span>
+    </nav>
+
+    <header class="hero">
+      <h1>Detailed Training Guide</h1>
+      <p class="subtitle">Module-by-module talk track, built from the speaker notes in <code>resources/slides/Introduction to Azure Artifact Signing Service.pptx</code>.</p>
+      <div class="badge-row"><span class="badge">Trainer-only</span><span class="badge">Facilitation guide</span></div>
+    </header>
+
+    <div class="layout">
+      <main class="content">
+        <section id="overview" class="section-card reveal">
+          <h2>Overview Talk Track</h2>
+          <ul>
+            <li>Open with the pain: buying certificates from CAs, renewing them yearly, and protecting keys on build machines was costly and fragmented.</li>
+            <li>Land the rename early (slides 7, 11): Artifact Signing is the new name for Trusted Signing, with no functional difference. Old screenshots and blog posts still say Trusted Signing.</li>
+            <li>Anchor on the mental model diagram: identity validation &rarr; certificate profile &rarr; signing client sends a digest.</li>
+            <li>Misconception to address: "Microsoft signs my code." No: you sign with a certificate in <em>your</em> name; Microsoft operates the CA and HSMs.</li>
+          </ul>
+        </section>
+
+        <section id="code-signing-basics" class="section-card reveal">
+          <h2>How Code Signing Works Talk Track</h2>
+          <ul>
+            <li>Walk through the sequence diagram step by step (slide 4 notes): hash, sign the hash with the private key, attach signature and certificate, verify by recomputing the hash.</li>
+            <li>Optional history color (slide 6 notes, not verified on Learn; present as background only): code signing with public-key cryptography dates to the mid-1990s; Microsoft introduced Authenticode in the late 1990s; mobile app stores later required signing; it's now a standard CI/CD supply chain control.</li>
+            <li>Bridge to the service: "Everything in steps 2 and 3 that involves the private key is what Artifact Signing takes off your plate."</li>
+          </ul>
+        </section>
+
+        <section id="resources-and-roles" class="section-card reveal">
+          <h2>Resources and Roles Talk Track</h2>
+          <ul>
+            <li>Show the resource structure image and stress that identity validation is subscription-scoped and reusable across accounts.</li>
+            <li>Ask: "Can the subscription Owner sign?" Answer: no. The Signer role is always explicit. This lands least privilege.</li>
+            <li>Point out the region and endpoint table; the most common lab failure is a <code>403</code> from an endpoint mismatch.</li>
+          </ul>
+        </section>
+
+        <section id="trust-models" class="section-card reveal">
+          <h2>Trust Models Talk Track</h2>
+          <ul>
+            <li>Use the decision flowchart: public distribution &rarr; Public Trust; inner loop &rarr; Public Trust Test; App Control for Business &rarr; Private Trust or CI Policy.</li>
+            <li>Geography (verified 2026-10-29): organizations in the US, Canada, EU, UK, Australia, New Zealand, Japan, South Korea, Singapore, Switzerland, Norway, and Israel; individuals in the US or Canada only. The deck omits Israel.</li>
+            <li>Set expectations: public identity validation isn't instant. That's why the lab uses a pre-validated subscription.</li>
+          </ul>
+        </section>
+
+        <section id="certificate-management" class="section-card reveal">
+          <h2>Certificate Lifecycle Talk Track</h2>
+          <ul>
+            <li>Slide 13 notes: certificates renew daily and are valid for 72 hours, so pin trust to the profile EKU, not a thumbprint. Recreating a profile issues a new EKU, so pinned policies must be updated.</li>
+            <li>Trust scope caveat: the CAs are scheduled for removal from CCADB and are no longer in the Trusted Root Program, but stay on the Windows Platform Trust List. Ask who ships to non-Windows targets.</li>
+            <li>Correct the deck: HSMs are FIPS 140-3 Level 3 (slide 10 says 140-2).</li>
+          </ul>
+        </section>
+
+        <section id="signing-integrations" class="section-card reveal">
+          <h2>Signing Integrations Talk Track</h2>
+          <ul>
+            <li>.NET runtime (slide 24 notes): the deck recommends .NET 10 because .NET 8 support ends 2026-11-10 and says the Client Tools roll forward. Learn still lists .NET 8. Tell attendees to follow the Learn page and re-check it.</li>
+            <li>Architecture match: x64 SignTool with x64 dlib. Have attendees say it out loud.</li>
+            <li>Slide 28 notes: account and profile names aren't case-sensitive; <code>CorrelationId</code> is optional (the deck cites a 256-character limit, which isn't stated on Learn).</li>
+            <li>Show <code>ExcludeCredentials</code> as the fix for slow or surprising authentication.</li>
+          </ul>
+        </section>
+
+        <section id="pricing-and-changes" class="section-card reveal">
+          <h2>Pricing and What Changed Talk Track</h2>
+          <ul>
+            <li>Pricing verified 2026-10-29 with the Azure Retail Prices API: Basic USD 9.99, Premium USD 99.99, overage USD 0.005 per signature. Say "list price; check your agreement."</li>
+            <li>Billing isn't pro-rated. Remind attendees to clean up after the labs.</li>
+            <li>Rename table: update package names, WinGet IDs, CLI extension, PowerShell module, and pipeline tasks. No account migration needed.</li>
+          </ul>
+        </section>
+
+        <section id="labs" class="section-card reveal">
+          <h2>Lab Facilitation</h2>
+          <ul>
+            <li><strong>Lab 01 blockers:</strong> missing Signer role (or not propagated yet), endpoint mismatch, x86/x64 mix-up, and a locked-down machine without admin rights. Have a spare signing VM ready.</li>
+            <li>Slide 31 suggests restarting the machine after installing the components. It isn't in Learn, but it's a reasonable fix if the dlib or runtime isn't picked up.</li>
+            <li>Private Trust verification (slide 32 notes): <code>signtool verify /pa</code> reports an untrusted root until the Private Trust root is installed locally.</li>
+            <li><strong>Lab 02 blockers:</strong> federated credential subject typo (owner or repo name case) and missing <code>id-token: write</code>.</li>
+            <li>Stretch goals for fast finishers: inspect the profile EKU, scope the Signer role to a profile, or tamper with a copy of the file to see verification fail.</li>
+          </ul>
+        </section>
+
+        <nav class="pager" aria-label="Workshop pagination">
+          <a class="prev" href="index.html"><small>Previous</small><strong>&larr; Trainer Hub</strong></a>
+          <a class="next" href="../index.html"><small>Next</small><strong>Workshop Home &rarr;</strong></a>
+        </nav>
+      </main>
+
+      <aside class="toc" aria-label="Table of contents">
+        <h3>On This Page</h3>
+        <a href="#overview">Overview</a>
+        <a href="#code-signing-basics">How Code Signing Works</a>
+        <a href="#resources-and-roles">Resources and Roles</a>
+        <a href="#trust-models">Trust Models</a>
+        <a href="#certificate-management">Certificate Lifecycle</a>
+        <a href="#signing-integrations">Signing Integrations</a>
+        <a href="#pricing-and-changes">Pricing and What Changed</a>
+        <a href="#labs">Lab Facilitation</a>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="../assets/site.js"></script>
+</body>
+</html>

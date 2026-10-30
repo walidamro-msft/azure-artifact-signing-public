@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Azure Artifacts Signing &middot; Developer Workshop</title>
+  <meta name="description" content="Hands-on L300 workshop: learn how Azure Artifact Signing works, then set up an account, sign with SignTool, and automate signing in CI/CD." />
+  <script>(function(){var t=localStorage.getItem("workshop-theme");document.documentElement.setAttribute("data-theme",(t==="light"||t==="dark")?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));})();</script>
+  <link rel="icon" type="image/svg+xml" href="images/brand/artifact-signing-mark.svg" />
+  <link rel="stylesheet" href="assets/site.css" />
+</head>
+<body data-root="." data-active="home">
+  <div class="page">
+    <section class="landing-hero reveal">
+      <span class="eyebrow"><span class="nav-dot dot-blue"></span> Hands-on developer training &middot; L300</span>
+      <h1>Sign your software with <span class="grad">Azure Artifacts Signing</span></h1>
+      <p class="lead">
+        Learn how Microsoft's fully managed signing service replaces certificates you buy, store, and renew yourself.
+        Then set up an account, sign a Windows executable with SignTool, and automate signing in GitHub Actions with no stored secrets.
+      </p>
+
+      <div class="cta-row">
+        <a class="btn btn-primary" href="topics/overview.html">
+          Start the workshop
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg>
+        </a>
+        <a class="btn btn-ghost" href="#topics">Browse modules</a>
+        <a class="btn btn-ghost" href="labs/index.html">Go to hands-on labs</a>
+        <a class="btn btn-ghost" href="whats-new.html">What's New</a>
+      </div>
+
+      <div class="hero-stats">
+        <div class="stat"><strong>7</strong><span>Core modules</span></div>
+        <div class="stat"><strong>2</strong><span>Hands-on labs</span></div>
+        <div class="stat"><strong>~2 h</strong><span>Total duration</span></div>
+      </div>
+    </section>
+
+    <div class="section-head">
+      <span class="kicker">Suggested flow</span>
+      <h2>Learning path</h2>
+      <p>Start with why managed signing matters, learn the resource and trust model, then apply it in the labs.</p>
+    </div>
+
+    <div class="steps">
+      <div class="step reveal">
+        <div>
+          <h3>Understand the service</h3>
+          <p>What Artifact Signing is and the code signing fundamentals it automates. <a href="topics/overview.html">Overview</a> &middot; <a href="topics/code-signing-basics.html">How Code Signing Works</a></p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div>
+          <h3>Design your setup</h3>
+          <p>Accounts, identity validations, certificate profiles, roles, and the trust model you need. <a href="topics/resources-and-roles.html">Resources and Roles</a> &middot; <a href="topics/trust-models.html">Trust Models</a></p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div>
+          <h3>Operate it safely</h3>
+          <p>Short-lived certificates, time stamping, integrations, and cost. <a href="topics/certificate-management.html">Certificate Lifecycle</a> &middot; <a href="topics/signing-integrations.html">Signing Integrations</a> &middot; <a href="topics/pricing-and-changes.html">Pricing</a></p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div>
+          <h3>Practice in the labs</h3>
+          <p>Sign locally with SignTool, then automate signing in CI/CD. <a href="labs/index.html">Hands-on Labs</a></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-head" id="topics">
+      <span class="kicker">Workshop modules</span>
+      <h2>Core topics</h2>
+      <p>Each module covers one area of the service with guidance verified against Microsoft Learn, diagrams, and practical examples.</p>
+    </div>
+
+    <div class="card-grid">
+      <a class="topic-card tone-blue reveal" href="topics/overview.html">
+        <span class="tag">Start here</span>
+        <span class="ic"><img src="images/brand/artifact-signing-mark.svg" alt="" /></span>
+        <h3>Overview</h3>
+        <p>What Artifact Signing is, its key capabilities, and the mental model used throughout the workshop.</p>
+        <span class="more">Open module &rarr;</span>
+      </a>
+
+      <a class="topic-card tone-green reveal" href="topics/code-signing-basics.html">
+        <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><path d="M14 3v6h6"></path><path d="m9 15 2 2 4-4"></path></svg></span>
+        <h3>How Code Signing Works</h3>
+        <p>Hashing, signing, verification, and why time stamps keep signatures valid.</p>
+        <span class="more">Open module &rarr;</span>
+      </a>
+
+      <a class="topic-card tone-blue reveal" href="topics/resources-and-roles.html">
+        <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="5" rx="1"></rect><rect x="3" y="16" width="6" height="5" rx="1"></rect><rect x="15" y="16" width="6" height="5" rx="1"></rect><path d="M12 8v4"></path><path d="M6 16v-4h12v4"></path></svg></span>
+        <h3>Resources and Roles</h3>
+        <p>Accounts, identity validations, certificate profiles, regions, and the two Artifact Signing roles.</p>
+        <span class="more">Open module &rarr;</span>
+      </a>
+
+      <a class="topic-card tone-purple reveal" href="topics/trust-models.html">
+        <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6z"></path><path d="m9 12 2 2 4-4"></path></svg></span>
+        <h3>Trust Models and Certificate Profiles</h3>
+        <p>Public Trust versus Private Trust, and which of the five profile types to choose.</p>
+        <span class="more">Open module &rarr;</span>
+      </a>
+
+      <a class="topic-card tone-orange reveal" href="topics/certificate-management.html">
+        <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
+        <h3>Certificate Lifecycle and Time Stamping</h3>
+        <p>72-hour certificates, durable profile EKUs, time stamp countersignatures, and revocation.</p>
+        <span class="more">Open module &rarr;</span>
+      </a>
+
+      <a class="topic-card tone-green reveal" href="topics/signing-integrations.html">
+        <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4"></path><path d="m16 8 4 4-4 4"></path><path d="m14 4-4 16"></path></svg></span>
+        <h3>Signing Integrations</h3>
+        <p>SignTool and the dlib, GitHub Actions, Azure DevOps, PowerShell, SDKs, and authentication.</p>
+        <span class="more">Open module &rarr;</span>
+      </a>
+
+      <a class="topic-card tone-orange reveal" href="topics/pricing-and-changes.html">
+        <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20"></path><path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg></span>
+        <h3>Pricing and What Changed</h3>
+        <p>Basic and Premium SKUs, billing behavior, and the Trusted Signing to Artifact Signing rename.</p>
+        <span class="more">Open module &rarr;</span>
+      </a>
+    </div>
+
+    <div class="section-head" id="labs">
+      <span class="kicker">Hands-on</span>
+      <h2>Labs</h2>
+      <p>Guided labs that build on the modules. Use a paid, non-production subscription and delete the lab resource group when you finish.</p>
+    </div>
+
+    <div class="card-grid">
+      <a class="topic-card tone-green reveal" href="labs/lab01-sign-with-signtool.html">
+        <span class="tag">Portal + PowerShell</span>
+        <h3>Lab 01: Set Up and Sign with SignTool</h3>
+        <p>Create the Artifact Signing resources, install the Client Tools, and sign and verify an executable.</p>
+        <span class="more">Open lab &rarr;</span>
+      </a>
+
+      <a class="topic-card tone-purple reveal" href="labs/lab02-cicd-signing.html">
+        <span class="tag">GitHub Actions</span>
+        <h3>Lab 02: Automate Signing in CI/CD</h3>
+        <p>Sign every build with a federated managed identity scoped to one certificate profile.</p>
+        <span class="more">Open lab &rarr;</span>
+      </a>
+    </div>
+  </div>
+
+  <script type="module" src="assets/site.js"></script>
+</body>
+</html>

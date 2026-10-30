@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How Code Signing Works &middot; Azure Artifacts Signing</title>
+  <meta name="description" content="Learn how code signing proves publisher identity and file integrity: hashing, signing with a private key, verification, and why time stamps matter." />
+  <script>(function(){var t=localStorage.getItem("workshop-theme");document.documentElement.setAttribute("data-theme",(t==="light"||t==="dark")?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));})();</script>
+  <link rel="icon" type="image/svg+xml" href="../images/brand/artifact-signing-mark.svg" />
+  <link rel="stylesheet" href="../assets/site.css" />
+</head>
+<body data-root=".." data-active="code-signing-basics">
+  <div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="../index.html">Home</a><span class="sep">/</span><span>Topics</span><span class="sep">/</span><span>How Code Signing Works</span>
+    </nav>
+
+    <header class="hero">
+      <h1>How Code Signing Works</h1>
+      <p class="subtitle">Refresh the fundamentals that Artifact Signing automates: hashing, signing, verification, and time stamping.</p>
+      <div class="badge-row"><span class="badge">Fundamentals</span><span class="badge">Concepts</span><span class="badge">~8 min</span></div>
+    </header>
+
+    <div class="layout">
+      <main class="content">
+        <section id="what-is" class="section-card reveal">
+          <h2>What Is Code Signing?</h2>
+          <div class="quote-card">
+            <p>A digital signature attached to a file positively identifies the distributor of that file and ensures that the contents of the file were not changed after the signature was created.</p>
+            <cite>Source: Microsoft Learn, Introduction to Code Signing</cite>
+          </div>
+          <p>Code signing applies a digital signature to software so that anyone who runs it can check two things: who published it, and whether it changed since it was signed. On Windows, the signature format for executables, libraries, installers, and scripts is <strong>Authenticode</strong>, and the command-line tool that creates and checks those signatures is <strong>SignTool</strong>.</p>
+          <div class="cheat">
+            <div class="cheat-item tone-blue"><h3>Authenticity</h3><p>Confirms the software comes from a verified publisher, so users and systems know who to trust.</p></div>
+            <div class="cheat-item tone-green"><h3>Integrity</h3><p>Any change to the file after signing breaks the signature and is detected at verification.</p></div>
+            <div class="cheat-item tone-purple"><h3>Platform trust</h3><p>Windows security features such as SmartScreen, Smart App Control, and App Control for Business use signatures to make trust decisions.</p></div>
+            <div class="cheat-item tone-orange"><h3>Fewer warnings</h3><p>Signed installers show a named publisher instead of an <strong>Unknown publisher</strong> prompt.</p></div>
+          </div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/windows/win32/seccrypto/cryptography-tools" target="_blank" rel="noopener">Cryptography tools and introduction to code signing</a></div>
+        </section>
+
+        <section id="how-it-works" class="section-card reveal">
+          <h2>How It Works</h2>
+          <p>Signing and verification are mirror images. The publisher signs a hash of the file with a private key; the consumer recomputes the hash and checks it against the signature with the matching public key from the certificate.</p>
+          <div class="diagram-wrap">
+            <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant P as Publisher
+    participant CA as Signing key and cert
+    participant U as User's system
+    P->>P: Hash the file (SHA-256)
+    P->>CA: Sign the hash with private key
+    CA-->>P: Signature + certificate
+    P->>U: Distribute signed file
+    U->>U: Recompute hash, check signature
+    alt Hashes match and chain trusted
+        U-->>U: Authentic and untampered
+    else Mismatch or untrusted
+        U-->>U: Warning or block
+    end
+            </pre>
+          </div>
+          <ol>
+            <li><strong>Hash.</strong> A cryptographic hash function such as SHA-256 produces a fixed-size fingerprint of the file.</li>
+            <li><strong>Sign.</strong> The hash is signed with the publisher's private key. The result is the digital signature.</li>
+            <li><strong>Package.</strong> The signature and the public certificate chain are embedded in the file.</li>
+            <li><strong>Verify.</strong> The consumer's system recomputes the hash, validates the signature with the public key, and checks that the certificate chains to a trusted root.</li>
+          </ol>
+          <div class="callout"><strong>Note:</strong> Only the hash is signed, not the whole file. That's why Artifact Signing can sign <em>digests</em>: your file stays on your machine and only its hash goes to the service.</div>
+        </section>
+
+        <section id="timestamping" class="section-card reveal">
+          <h2>Why Time Stamps Matter</h2>
+          <p>A signing certificate has a validity period. If a signature has no time stamp, it stops validating when the certificate expires. A <strong>time stamp countersignature</strong> from a Time Stamping Authority (TSA) records when the signature was made. If that moment falls inside the certificate's validity period, the signature stays valid after the certificate expires, unless the certificate is revoked.</p>
+          <div class="diagram-wrap">
+            <pre class="mermaid">
+flowchart LR
+    S[Sign file] --> T{Time stamped?}
+    T -->|Yes| V[Valid after cert expiry]
+    T -->|No| X[Invalid after cert expiry]
+    class S azure
+    class T neutral
+    class V success
+    class X danger
+            </pre>
+          </div>
+          <div class="callout warning"><strong>Important:</strong> Artifact Signing certificates are valid for only 72 hours, so time stamping isn't optional. Always pass a time stamp URL when you sign. See <a href="certificate-management.html#timestamping">Certificate Lifecycle and Time Stamping</a>.</div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/concept-certificate-management#time-stamp-countersignatures" target="_blank" rel="noopener">Time stamp countersignatures</a></div>
+        </section>
+
+        <section id="key-terms" class="section-card reveal">
+          <h2>Key Terms</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td>Certificate authority (CA)</td><td>Issues certificates after validating the requester's identity. Its root must be trusted by the consumer.</td></tr>
+              <tr><td>Digest</td><td>The hash of the file that is actually signed.</td></tr>
+              <tr><td>Authenticode</td><td>The Windows signature format for portable executables, installers, scripts, and catalogs.</td></tr>
+              <tr><td>SignTool</td><td>The Windows SDK command-line tool that signs, time stamps, and verifies files.</td></tr>
+              <tr><td>Extended Key Usage (EKU)</td><td>A certificate field that states what the certificate may be used for, such as code signing (<code>1.3.6.1.5.5.7.3.3</code>).</td></tr>
+              <tr><td>Time Stamping Authority (TSA)</td><td>A service that countersigns a signature with a trusted time, following RFC 3161.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="takeaway">
+            <h3>Key takeaway</h3>
+            <p>Signing proves who and what; time stamping proves when. Artifact Signing takes over the key and certificate parts so you only run the hash, sign, and time stamp steps.</p>
+          </div>
+        </section>
+
+        <nav class="pager" aria-label="Workshop pagination">
+          <a class="prev" href="overview.html"><small>Previous</small><strong>&larr; Overview</strong></a>
+          <a class="next" href="resources-and-roles.html"><small>Next</small><strong>Resources and Roles &rarr;</strong></a>
+        </nav>
+      </main>
+
+      <aside class="toc" aria-label="Table of contents">
+        <h3>On This Page</h3>
+        <a href="#what-is">What Is Code Signing?</a>
+        <a href="#how-it-works">How It Works</a>
+        <a href="#timestamping">Why Time Stamps Matter</a>
+        <a href="#key-terms">Key Terms</a>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="../assets/site.js"></script>
+</body>
+</html>

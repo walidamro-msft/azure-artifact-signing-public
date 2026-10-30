@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Signing Integrations &middot; Azure Artifacts Signing</title>
+  <meta name="description" content="Compare SignTool, GitHub Actions, Azure DevOps, PowerShell, and SDK integrations for Artifact Signing, and learn the signing machine components and authentication." />
+  <script>(function(){var t=localStorage.getItem("workshop-theme");document.documentElement.setAttribute("data-theme",(t==="light"||t==="dark")?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));})();</script>
+  <link rel="icon" type="image/svg+xml" href="../images/brand/artifact-signing-mark.svg" />
+  <link rel="stylesheet" href="../assets/site.css" />
+</head>
+<body data-root=".." data-active="signing-integrations">
+  <div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="../index.html">Home</a><span class="sep">/</span><span>Topics</span><span class="sep">/</span><span>Signing Integrations</span>
+    </nav>
+
+    <header class="hero">
+      <h1>Signing Integrations</h1>
+      <p class="subtitle">Choose how your tools talk to Artifact Signing, understand what a signing machine needs, and control which credential the client uses.</p>
+      <div class="badge-row"><span class="badge">Developer tools</span><span class="badge">CI/CD</span><span class="badge">~8 min</span></div>
+    </header>
+
+    <div class="layout">
+      <main class="content">
+        <section id="options" class="section-card reveal">
+          <h2>Compare the Options</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Integration</th><th>Best for</th><th>What you install</th></tr></thead>
+            <tbody>
+              <tr><td><strong>SignTool</strong> + Artifact Signing dlib</td><td>Local signing, custom build scripts, any CI system on Windows</td><td>Artifact Signing Client Tools, or SignTool + .NET runtime + dlib manually</td></tr>
+              <tr><td><strong>GitHub Actions</strong></td><td>Repositories built on GitHub-hosted or self-hosted Windows runners</td><td>Nothing; reference <code>azure/artifact-signing-action</code></td></tr>
+              <tr><td><strong>Azure DevOps task</strong></td><td>Azure Pipelines on Microsoft-hosted or self-hosted agents</td><td>The Artifact Signing extension from Visual Studio Marketplace, once per organization</td></tr>
+              <tr><td><strong>PowerShell for Authenticode</strong></td><td>Script-driven signing</td><td><code>ArtifactSigning</code> module from PowerShell Gallery</td></tr>
+              <tr><td><strong>Azure PowerShell</strong></td><td>App Control for Business CI policy signing</td><td><code>Az.ArtifactSigning</code> module</td></tr>
+              <tr><td><strong>Artifact Signing SDK</strong> / CryptoProvider</td><td>Building your own integration in .NET</td><td><code>Azure.CodeSigning.Sdk</code> or <code>Azure.Developer.ArtifactSigning.CryptoProvider</code> NuGet packages</td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout danger"><strong>Avoid:</strong> double-clicking the Azure DevOps extension <code>.vsix</code> on a workstation or build agent. It's an Azure DevOps extension, not a Visual Studio extension, and <code>VSIXInstaller.exe</code> fails with a misleading <code>InvalidSignature</code> error. Install it into your Azure DevOps organization from Marketplace instead.</div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/how-to-signing-integrations" target="_blank" rel="noopener">Set up signing integrations to use Artifact Signing</a></div>
+        </section>
+
+        <section id="signtool-components" class="section-card reveal">
+          <h2>Signing Machine Components</h2>
+          <p>SignTool doesn't know about Artifact Signing by itself. A <em>digest signing library</em> (dlib) plugs into SignTool, reads a <code>metadata.json</code> file, authenticates to Microsoft Entra ID, and sends the digest to your regional endpoint.</p>
+          <div class="diagram-wrap">
+            <pre class="mermaid">
+flowchart LR
+    ST[SignTool.exe] -->|/dlib| DL[Artifact Signing dlib]
+    MD[metadata.json] -->|/dmdf| DL
+    DL --> RT[.NET runtime]
+    DL -->|Entra ID token| EP[Regional endpoint]
+    EP --> SVC[Artifact Signing]
+    ST -->|/tr| TSA[Time stamp authority]
+    class ST,DL,RT,MD external
+    class EP,SVC azure
+    class TSA success
+            </pre>
+          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Component</th><th>Requirement on Microsoft Learn</th></tr></thead>
+            <tbody>
+              <tr><td>Operating system</td><td>Windows 10 version 1809 or later, Windows 11, or Windows Server 2016 or later</td></tr>
+              <tr><td>SignTool</td><td>From the Windows SDK, minimum 10.0.2261.755. The 20348 Windows SDK isn't supported with the dlib.</td></tr>
+              <tr><td>.NET runtime</td><td>.NET 8 Runtime, matching SignTool's architecture (x64 or x86)</td></tr>
+              <tr><td>Visual C++ Redistributable</td><td>Microsoft Visual C++ Redistributable</td></tr>
+              <tr><td>Artifact Signing dlib</td><td><code>Microsoft.ArtifactSigning.Client</code> NuGet package; the file is <code>Azure.CodeSigning.Dlib.dll</code></td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout success"><strong>Tip:</strong> The <strong>Artifact Signing Client Tools</strong> installer (MSI, Setup.exe, or WinGet ID <code>Microsoft.<wbr>Azure.<wbr>ArtifactSigningClientTools</code>) installs all of these components at once. Lab 01 uses it.</div>
+          <div class="callout warning"><strong>Important:</strong> SignTool and the dlib must be the same architecture. Use the x64 <code>signtool.exe</code> with the x64 <code>Azure.CodeSigning.Dlib.dll</code>.</div>
+          <div class="callout"><strong>Note:</strong> .NET 8 reaches end of support on November 10, 2026. Microsoft Learn still lists .NET 8 as the stated prerequisite. Check the Learn page for updated runtime guidance before you standardize your build images.</div>
+        </section>
+
+        <section id="metadata" class="section-card reveal">
+          <h2>The metadata.json File</h2>
+          <p>The dlib reads account details from a JSON file that you pass to SignTool with <code>/dmdf</code>.</p>
+          <span class="code-label">metadata.json</span>
+          <pre class="code" data-lang="json">{
+  "Endpoint": "https://eus.codesigning.azure.net",
+  "CodeSigningAccountName": "&lt;your-account-name&gt;",
+  "CertificateProfileName": "&lt;your-profile-name&gt;",
+  "CorrelationId": "&lt;optional-build-id&gt;"
+}</pre>
+          <ul>
+            <li><code>Endpoint</code> must match the region of your account and certificate profile. See <a href="resources-and-roles.html#regions">Regions and Endpoints</a>.</li>
+            <li><code>CorrelationId</code> is optional: an opaque value, such as a build ID or machine name, that correlates sign requests with your workflows.</li>
+            <li>The file holds no secrets. Authentication comes from the signed-in identity.</li>
+          </ul>
+        </section>
+
+        <section id="authentication" class="section-card reveal">
+          <h2>Authentication</h2>
+          <p>The dlib, the GitHub Action, and the Azure DevOps task all authenticate with <strong>DefaultAzureCredential</strong>. It tries a chain of credential types in order (environment, workload identity, managed identity, Visual Studio, Azure CLI, Azure PowerShell, and others) and uses the first one that works.</p>
+          <p>Exclude the credentials you don't use so signing is faster and more predictable. For example, to use only your <code>az login</code> session, exclude everything except <code>AzureCliCredential</code>:</p>
+          <span class="code-label">metadata.json with ExcludeCredentials</span>
+          <pre class="code" data-lang="json">{
+  "Endpoint": "https://eus.codesigning.azure.net",
+  "CodeSigningAccountName": "&lt;your-account-name&gt;",
+  "CertificateProfileName": "&lt;your-profile-name&gt;",
+  "ExcludeCredentials": [
+    "EnvironmentCredential",
+    "ManagedIdentityCredential",
+    "WorkloadIdentityCredential",
+    "SharedTokenCacheCredential",
+    "VisualStudioCredential",
+    "VisualStudioCodeCredential",
+    "AzurePowerShellCredential",
+    "AzureDeveloperCliCredential",
+    "InteractiveBrowserCredential"
+  ]
+}</pre>
+          <div class="callout success"><strong>Tip:</strong> In CI/CD, prefer OpenID Connect workload identity federation (GitHub) or a workload identity service connection (Azure Pipelines) over client secrets. Assign the <strong>Artifact Signing Certificate Profile Signer</strong> role to that identity.</div>
+          <div class="takeaway">
+            <h3>Key takeaway</h3>
+            <p>Every integration does the same three things: identify the account and profile, authenticate with an identity that holds the Signer role, and time stamp the result.</p>
+          </div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/how-to-signing-integrations#authentication" target="_blank" rel="noopener">Authentication for signing integrations</a> &middot; <a href="https://learn.microsoft.com/dotnet/api/azure.identity.defaultazurecredential" target="_blank" rel="noopener">DefaultAzureCredential</a></div>
+        </section>
+
+        <section id="next" class="section-card reveal">
+          <h2>Next Steps</h2>
+          <ul>
+            <li>Practice SignTool signing in <a href="../labs/lab01-sign-with-signtool.html">Lab 01</a>.</li>
+            <li>Automate it in <a href="../labs/lab02-cicd-signing.html">Lab 02</a>.</li>
+          </ul>
+        </section>
+
+        <nav class="pager" aria-label="Workshop pagination">
+          <a class="prev" href="certificate-management.html"><small>Previous</small><strong>&larr; Certificate Lifecycle and Time Stamping</strong></a>
+          <a class="next" href="pricing-and-changes.html"><small>Next</small><strong>Pricing and What Changed &rarr;</strong></a>
+        </nav>
+      </main>
+
+      <aside class="toc" aria-label="Table of contents">
+        <h3>On This Page</h3>
+        <a href="#options">Compare the Options</a>
+        <a href="#signtool-components">Signing Machine Components</a>
+        <a href="#metadata">The metadata.json File</a>
+        <a href="#authentication">Authentication</a>
+        <a href="#next">Next Steps</a>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="../assets/site.js"></script>
+</body>
+</html>

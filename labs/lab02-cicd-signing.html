@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lab 02: Automate Signing in CI/CD &middot; Azure Artifacts Signing</title>
+  <meta name="description" content="Sign build output in GitHub Actions with the Artifact Signing action and OpenID Connect, with no secrets, and see the equivalent Azure Pipelines task." />
+  <script>(function(){var t=localStorage.getItem("workshop-theme");document.documentElement.setAttribute("data-theme",(t==="light"||t==="dark")?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));})();</script>
+  <link rel="icon" type="image/svg+xml" href="../images/brand/artifact-signing-mark.svg" />
+  <link rel="stylesheet" href="../assets/site.css" />
+</head>
+<body data-root=".." data-active="lab02-cicd-signing">
+  <div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="../index.html">Home</a><span class="sep">/</span><a href="index.html">Labs</a><span class="sep">/</span><span>Lab 02</span>
+    </nav>
+
+    <header class="hero">
+      <h1>Lab 02: Automate Signing in CI/CD</h1>
+      <p class="subtitle">Sign every build in GitHub Actions with a federated workload identity, so no signing secret is stored anywhere.</p>
+      <div class="badge-row"><span class="badge">GitHub Actions + Azure CLI</span><span class="badge">L300</span><span class="badge">~25 min</span></div>
+    </header>
+
+    <div class="layout">
+      <main class="content">
+        <section id="scenario" class="section-card reveal">
+          <h2>Scenario and Objectives</h2>
+          <p>Signing from a developer workstation doesn't scale and ties releases to one person. Contoso wants every build on <code>main</code> signed automatically, with a pipeline identity that can sign with exactly one certificate profile and nothing else.</p>
+          <ul>
+            <li>Create a user-assigned managed identity with a federated credential that trusts your GitHub repository.</li>
+            <li>Grant that identity the Signer role on a single certificate profile.</li>
+            <li>Build and sign an executable with <code>azure/artifact-signing-action</code>.</li>
+            <li>Verify the signature in the workflow and on your machine.</li>
+          </ul>
+          <div class="callout"><strong>Related topic:</strong> <a href="../topics/signing-integrations.html">Signing Integrations</a></div>
+        </section>
+
+        <section id="architecture" class="section-card reveal">
+          <h2>Architecture</h2>
+          <div class="diagram-wrap">
+            <pre class="mermaid">
+flowchart LR
+    GH[GitHub Actions job] -->|OIDC token| ENTRA[Microsoft Entra ID]
+    ENTRA -->|federated credential| MI[Managed identity]
+    GH -->|azure/login| MI
+    GH -->|digest| ACC[Artifact Signing account]
+    MI -.->|Signer role| CP[lab01profile]
+    CP --> ACC
+    GH --> ART[Signed artifact]
+    class GH external
+    class ENTRA,MI neutral
+    class ACC,CP azure
+    class ART success
+            </pre>
+          </div>
+          <p class="diagram-caption">The workflow exchanges a short-lived GitHub OIDC token for a Microsoft Entra token. The managed identity holds the Signer role only on <code>lab01profile</code>.</p>
+        </section>
+
+        <section id="prerequisites" class="section-card reveal">
+          <h2>Prerequisites and Names</h2>
+          <ul>
+            <li>Completed <a href="lab01-sign-with-signtool.html">Lab 01</a>: an Artifact Signing account and an <strong>Active</strong> certificate profile.</li>
+            <li>A GitHub account and a new repository you own. A private repository is fine.</li>
+            <li>Azure CLI signed in with <strong>Owner</strong>, or <strong>Contributor</strong> plus <strong>User Access Administrator</strong>, on <code>rg-artifact-signing-labs</code>.</li>
+          </ul>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Item</th><th>Suggested value</th></tr></thead>
+            <tbody>
+              <tr><td>Resource group</td><td><code>rg-artifact-signing-labs</code> (from Lab 01)</td></tr>
+              <tr><td>Artifact Signing account</td><td><code>assign&lt;suffix&gt;</code> (from Lab 01)</td></tr>
+              <tr><td>Certificate profile</td><td><code>lab01profile</code> (from Lab 01)</td></tr>
+              <tr><td>Managed identity</td><td><code>id-signing-github</code></td></tr>
+              <tr><td>GitHub repository</td><td><code>&lt;your-github-user&gt;/hello-signing</code></td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout warning"><strong>Important:</strong> Don't create client secrets for this lab. The federated credential lets GitHub sign in without one. Client ID and tenant ID aren't secrets, but store them as GitHub secrets as Microsoft Learn recommends.</div>
+        </section>
+
+        <section id="build" class="section-card reveal">
+          <h2>Build</h2>
+
+          <h3>Step 1: Create the Repository and Source File</h3>
+          <ol>
+            <li>On GitHub, create a repository named <code>hello-signing</code> with a README, and clone it locally.</li>
+            <li>Add <code>src/HelloSigning.cs</code>:</li>
+          </ol>
+          <span class="code-label">src/HelloSigning.cs</span>
+          <pre class="code" data-lang="csharp">class HelloSigning
+{
+    static void Main()
+    {
+        System.Console.WriteLine("Hello from a CI-signed app!");
+    }
+}</pre>
+
+          <h3>Step 2: Create the Pipeline Identity</h3>
+          <ol>
+            <li>Set variables for your environment, then create a user-assigned managed identity in the lab resource group:</li>
+          </ol>
+          <span class="code-label">PowerShell + Azure CLI</span>
+          <pre class="code" data-lang="powershell">$rg      = "rg-artifact-signing-labs"
+$account = "assign&lt;suffix&gt;"
+$certProfile = "lab01profile"
+$repo    = "&lt;your-github-user&gt;/hello-signing"
+
+az identity create --name id-signing-github --resource-group $rg --location eastus
+$clientId    = az identity show -n id-signing-github -g $rg --query clientId -o tsv
+$principalId = az identity show -n id-signing-github -g $rg --query principalId -o tsv
+$tenantId    = az account show --query tenantId -o tsv</pre>
+          <ol start="2">
+            <li>Add a federated credential that trusts workflow runs on the <code>main</code> branch of your repository:</li>
+          </ol>
+          <span class="code-label">PowerShell + Azure CLI</span>
+          <pre class="code" data-lang="powershell">az identity federated-credential create --name github-main `
+  --identity-name id-signing-github --resource-group $rg `
+  --issuer "https://token.actions.githubusercontent.com" `
+  --subject "repo:${repo}:ref:refs/heads/main" `
+  --audiences "api://AzureADTokenExchange"</pre>
+          <p>Expected result: JSON output that shows the issuer and the subject <code>repo:&lt;your-github-user&gt;/hello-signing:ref:refs/heads/main</code>.</p>
+
+          <h3>Step 3: Grant the Signer Role on One Certificate Profile</h3>
+          <span class="code-label">PowerShell + Azure CLI</span>
+          <pre class="code" data-lang="powershell">$profileId = az artifact-signing certificate-profile show -g $rg --account-name $account -n $certProfile --query id -o tsv
+
+az role assignment create --assignee-object-id $principalId --assignee-principal-type ServicePrincipal `
+  --role "Artifact Signing Certificate Profile Signer" --scope $profileId
+
+"AZURE_CLIENT_ID = $clientId"; "AZURE_TENANT_ID = $tenantId"</pre>
+          <p>Expected result: a role assignment whose <code>scope</code> ends in <code>/certificateProfiles/lab01profile</code>. Copy the two IDs printed at the end.</p>
+          <div class="callout"><strong>Note:</strong> Scoping the role to the certificate profile, not the account, means this pipeline can't sign with any other profile you add later.</div>
+
+          <h3>Step 4: Add GitHub Secrets and Variables</h3>
+          <ol>
+            <li>In your repository, go to <strong>Settings</strong> &gt; <strong>Secrets and variables</strong> &gt; <strong>Actions</strong>.</li>
+            <li>On the <strong>Secrets</strong> tab, select <strong>New repository secret</strong> and add <code>AZURE_CLIENT_ID</code> and <code>AZURE_TENANT_ID</code> with the values from Step 3.</li>
+            <li>On the <strong>Variables</strong> tab, select <strong>New repository variable</strong> and add <code>SIGNING_ACCOUNT_NAME</code> = <code>assign&lt;suffix&gt;</code> and <code>CERTIFICATE_PROFILE_NAME</code> = <code>lab01profile</code>.</li>
+          </ol>
+
+          <h3>Step 5: Add the Workflow</h3>
+          <ol>
+            <li>Create <code>.github/workflows/build-and-sign.yml</code> with the following content. Change <code>endpoint</code> if your account isn't in East US.</li>
+          </ol>
+          <span class="code-label">.github/workflows/build-and-sign.yml</span>
+          <pre class="code" data-lang="yaml">name: Build and sign
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # required to request the OIDC token
+  contents: read
+
+jobs:
+  build-and-sign:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Build
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          &amp; "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" -nologo -out:out\HelloSigning.exe src\HelloSigning.cs
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+
+      - name: Sign with Artifact Signing
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: https://eus.codesigning.azure.net/
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT_NAME }}
+          certificate-profile-name: ${{ vars.CERTIFICATE_PROFILE_NAME }}
+          files-folder: ${{ github.workspace }}\out
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          correlation-id: ${{ github.run_id }}
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: false
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+
+      - name: Verify signature
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature out\HelloSigning.exe
+          $sig | Format-List Status, StatusMessage
+          "Signer: $($sig.SignerCertificate.Subject)"
+          "Time stamper: $($sig.TimeStamperCertificate.Subject)"
+          if ($sig.Status -in 'NotSigned', 'HashMismatch') { throw "Signing failed: $($sig.Status)" }
+
+      - name: Upload signed build
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-app
+          path: out\HelloSigning.exe</pre>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Setting</th><th>Why</th></tr></thead>
+            <tbody>
+              <tr><td><code>id-token: write</code></td><td>Lets the job request a GitHub OIDC token for <code>azure/login</code>.</td></tr>
+              <tr><td><code>runs-on: windows-latest</code></td><td>The action runs only on Windows runners (x64; Arm runners aren't supported).</td></tr>
+              <tr><td><code>allow-no-subscriptions: true</code></td><td>The identity has a role only on one certificate profile, so it doesn't need subscription-level access.</td></tr>
+              <tr><td><code>exclude-*-credential</code></td><td>Leaves only <code>AzureCliCredential</code>, which reuses the <code>azure/login</code> session.</td></tr>
+            </tbody>
+          </table></div>
+          <ol start="2">
+            <li>Commit and push to <code>main</code>.</li>
+          </ol>
+        </section>
+
+        <section id="test" class="section-card reveal">
+          <h2>Test and Verify</h2>
+          <ol>
+            <li>In GitHub, open <strong>Actions</strong> and select the <strong>Build and sign</strong> run.</li>
+            <li>Expand <strong>Sign with Artifact Signing</strong> and <strong>Verify signature</strong>.</li>
+            <li>Download the <code>signed-app</code> artifact, extract it, and verify it locally:</li>
+          </ol>
+          <span class="code-label">PowerShell</span>
+          <pre class="code" data-lang="powershell">Get-AuthenticodeSignature .\HelloSigning.exe | Format-List Status, SignerCertificate, TimeStamperCertificate</pre>
+          <ul class="checklist">
+            <li>The workflow run succeeds and the sign step reports one file signed.</li>
+            <li>For a Public Trust profile, the verify step shows <code>Status : Valid</code>. For Private Trust, the file is signed but the root isn't trusted on the runner.</li>
+            <li>The signer subject matches <code>lab01profile</code>, and a time stamper certificate is present.</li>
+            <li>Your local check of the downloaded file returns the same signer and time stamp.</li>
+          </ul>
+        </section>
+
+        <section id="azure-pipelines" class="section-card reveal">
+          <h2>Alternative: Azure Pipelines</h2>
+          <p>In Azure Pipelines, the Artifact Signing task plays the role of the GitHub Action and accepts the same settings.</p>
+          <ol>
+            <li>Install the <a href="https://marketplace.visualstudio.com/items?itemName=VisualStudioClient.ArtifactSigning" target="_blank" rel="noopener">Artifact Signing extension</a> into your Azure DevOps organization from Visual Studio Marketplace (requires <strong>Manage Extensions</strong> permission). Don't run the <code>.vsix</code> locally.</li>
+            <li>Create an Azure Resource Manager service connection that uses workload identity federation, and grant its service principal the <strong>Artifact Signing Certificate Profile Signer</strong> role as in Step 3.</li>
+            <li>Sign in with the service connection, then call the task on a Windows agent:</li>
+          </ol>
+          <span class="code-label">azure-pipelines.yml (excerpt)</span>
+          <pre class="code" data-lang="yaml">pool:
+  vmImage: windows-latest
+
+steps:
+- task: AzureCLI@2
+  displayName: Get federated token
+  inputs:
+    azureSubscription: '&lt;service-connection-name&gt;'
+    scriptType: bash
+    scriptLocation: inlineScript
+    addSpnToEnvironment: true
+    inlineScript: |
+      echo "##vso[task.setvariable variable=ARM_CLIENT_ID;issecret=true]$servicePrincipalId"
+      echo "##vso[task.setvariable variable=ARM_ID_TOKEN;issecret=true]$idToken"
+      echo "##vso[task.setvariable variable=ARM_TENANT_ID;issecret=true]$tenantId"
+
+- bash: az login --service-principal -u $(ARM_CLIENT_ID) --tenant $(ARM_TENANT_ID) --allow-no-subscriptions --federated-token $(ARM_ID_TOKEN)
+  displayName: Azure login
+
+- task: ArtifactSigning@1
+  displayName: Sign with Artifact Signing
+  inputs:
+    Endpoint: 'https://eus.codesigning.azure.net/'
+    ArtifactSigningAccountName: 'assign&lt;suffix&gt;'
+    CertificateProfileName: 'lab01profile'
+    FilesFolder: '$(Build.SourcesDirectory)\out'
+    FilesFolderFilter: 'exe'
+    FileDigest: 'SHA256'
+    TimestampRfc3161: 'http://timestamp.acs.microsoft.com'
+    TimestampDigest: 'SHA256'
+    ExcludeEnvironmentCredential: true
+    ExcludeWorkloadIdentityCredential: true
+    ExcludeManagedIdentityCredential: true
+    ExcludeSharedTokenCacheCredential: true
+    ExcludeVisualStudioCredential: true
+    ExcludeVisualStudioCodeCredential: true
+    ExcludeAzureCliCredential: false
+    ExcludeAzurePowershellCredential: true
+    ExcludeAzureDeveloperCliCredential: true
+    ExcludeInteractiveBrowserCredential: true</pre>
+          <div class="callout"><strong>Note:</strong> Microsoft Learn refers to the task as <code>AzureArtifactSigning@&lt;version&gt;</code>, while the Marketplace examples use <code>ArtifactSigning@1</code>. Use the task name and version that the pipeline editor's task assistant inserts after you install the extension.</div>
+        </section>
+
+        <section id="troubleshoot" class="section-card reveal">
+          <h2>Troubleshooting</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Symptom</th><th>Check</th></tr></thead>
+            <tbody>
+              <tr><td><code>azure/login</code> fails with <code>AADSTS70021</code> or no matching federated identity record</td><td>The federated credential subject must exactly match <code>repo:&lt;owner&gt;/&lt;repo&gt;:ref:refs/heads/main</code>, including case. Runs from other branches or pull requests need their own credential.</td></tr>
+              <tr><td><code>azure/login</code> fails with a missing ID token error</td><td>The workflow needs <code>permissions: id-token: write</code>.</td></tr>
+              <tr><td>Sign step returns <code>403</code></td><td>The role assignment is on the managed identity's <strong>principal</strong> ID at the profile scope; the endpoint matches the account region; the account and profile variables are correct. Role assignments can take a few minutes to apply.</td></tr>
+              <tr><td>Sign step can't find a credential</td><td>Keep <code>exclude-azure-cli-credential: false</code> and make sure <code>azure/login</code> runs before the sign step in the same job.</td></tr>
+              <tr><td>The action fails on an Arm or Linux runner</td><td>Use <code>windows-latest</code>, <code>windows-2025</code>, or <code>windows-2022</code>.</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+
+        <section id="cleanup" class="section-card reveal">
+          <h2>Cleanup and References</h2>
+          <p>Delete the lab resource group to remove the Artifact Signing account, certificate profile, managed identity, and role assignments. Then delete the <code>hello-signing</code> repository or its secrets.</p>
+          <span class="code-label">Azure CLI</span>
+          <pre class="code" data-lang="bash">az group delete --name rg-artifact-signing-labs --yes --no-wait</pre>
+          <div class="callout warning"><strong>Important:</strong> The Artifact Signing account keeps billing monthly until you delete it. Deleting it doesn't refund the current month.</div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/how-to-signing-integrations#use-other-signing-integrations-with-artifact-signing" target="_blank" rel="noopener">Use other signing integrations with Artifact Signing</a> &middot; <a href="https://learn.microsoft.com/azure/developer/github/connect-from-azure-openid-connect" target="_blank" rel="noopener">Authenticate to Azure from GitHub Actions by OpenID Connect</a> &middot; <a href="https://github.com/azure/artifact-signing-action" target="_blank" rel="noopener">Artifact Signing GitHub Action</a></div>
+        </section>
+
+        <nav class="pager" aria-label="Lab pagination">
+          <a class="prev" href="lab01-sign-with-signtool.html"><small>Previous</small><strong>&larr; Lab 01: Set Up and Sign with SignTool</strong></a>
+          <a class="next" href="../index.html"><small>Finish</small><strong>Workshop Home &rarr;</strong></a>
+        </nav>
+      </main>
+
+      <aside class="toc" aria-label="Table of contents">
+        <h3>On This Page</h3>
+        <a href="#scenario">Scenario</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#prerequisites">Prerequisites</a>
+        <a href="#build">Build</a>
+        <a href="#test">Test and Verify</a>
+        <a href="#azure-pipelines">Azure Pipelines</a>
+        <a href="#troubleshoot">Troubleshooting</a>
+        <a href="#cleanup">Cleanup</a>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="../assets/site.js"></script>
+</body>
+</html>

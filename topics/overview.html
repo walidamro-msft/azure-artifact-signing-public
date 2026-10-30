@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Overview &middot; Azure Artifacts Signing</title>
+  <meta name="description" content="What Azure Artifact Signing is, the signing problems it removes, its key capabilities, and the mental model you use throughout this workshop." />
+  <script>(function(){var t=localStorage.getItem("workshop-theme");document.documentElement.setAttribute("data-theme",(t==="light"||t==="dark")?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));})();</script>
+  <link rel="icon" type="image/svg+xml" href="../images/brand/artifact-signing-mark.svg" />
+  <link rel="stylesheet" href="../assets/site.css" />
+</head>
+<body data-root=".." data-active="overview">
+  <div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="../index.html">Home</a><span class="sep">/</span><span>Topics</span><span class="sep">/</span><span>Overview</span>
+    </nav>
+
+    <header class="hero">
+      <h1>Overview</h1>
+      <p class="subtitle">Understand what Artifact Signing is, which signing problems it removes, and the mental model you use for the rest of the workshop.</p>
+      <div class="badge-row"><span class="badge">Start here</span><span class="badge">Concepts</span><span class="badge">~8 min</span></div>
+    </header>
+
+    <div class="layout">
+      <main class="content">
+        <section id="what-is" class="section-card reveal">
+          <h2>What Is Artifact Signing?</h2>
+          <div class="quote-card">
+            <p>Artifact Signing is a Microsoft fully managed, end-to-end signing solution that simplifies the certificate signing process and helps partner developers more easily build and distribute applications.</p>
+            <cite>Source: Microsoft Learn, What is Artifact Signing?</cite>
+          </div>
+          <p>Traditional code signing makes you buy a certificate from a certificate authority (CA), protect its private key, renew it every year, and wire it into every build machine. Each of those steps is a place where keys leak, certificates expire, or pipelines break.</p>
+          <p>Artifact Signing moves that work into an Azure resource. Microsoft validates your identity once, generates and stores the keys in managed hardware security modules (HSMs), issues and renews the certificates for you, and exposes signing to your tools through Microsoft Entra ID authentication and Azure role-based access control (RBAC).</p>
+          <div class="callout"><strong>Note:</strong> Artifact Signing is the new name for <strong>Trusted Signing</strong>. Existing accounts and certificate profiles keep working. See <a href="pricing-and-changes.html#what-changed">What changed</a> for the renamed tools and packages.</div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/overview" target="_blank" rel="noopener">What is Artifact Signing?</a></div>
+        </section>
+
+        <section id="capabilities" class="section-card reveal">
+          <h2>Key Capabilities</h2>
+          <div class="cheat">
+            <div class="cheat-item tone-blue"><h3>Fully managed</h3><p>An intuitive Azure experience: create an account, validate your identity, create a certificate profile, and sign.</p></div>
+            <div class="cheat-item tone-green"><h3>Zero-touch certificates</h3><p>Certificate lifecycle management happens inside FIPS 140-3 Level 3 certified HSMs. You never handle a private key.</p></div>
+            <div class="cheat-item tone-purple"><h3>Flexible trust models</h3><p>Public Trust, Private Trust, virtualization-based security (VBS) enclave, code integrity (CI) policy, and test signing.</p></div>
+            <div class="cheat-item tone-teal"><h3>Content-confidential</h3><p>Your file never leaves your endpoint. Only its digest is sent for signing, which keeps signing fast and private.</p></div>
+            <div class="cheat-item tone-orange"><h3>Time stamping</h3><p>A Microsoft time stamp authority is provided, and you can integrate external time stamping services.</p></div>
+            <div class="cheat-item tone-gray"><h3>Developer integrations</h3><p>SignTool, GitHub Actions, Azure DevOps, PowerShell, and an open-source SDK.</p></div>
+          </div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/overview#features" target="_blank" rel="noopener">Artifact Signing features</a></div>
+        </section>
+
+        <section id="mental-model" class="section-card reveal">
+          <h2>The Mental Model</h2>
+          <p>Every scenario in this workshop follows the same shape: an identity is validated once, a certificate profile turns that identity into short-lived certificates, and a signing client sends a file digest to the service to get a signature back.</p>
+          <div class="diagram-wrap">
+            <pre class="mermaid">
+flowchart LR
+    DEV[Developer or pipeline] -->|file digest| CLI[Signing client]
+    CLI -->|Entra ID token| SVC[Artifact Signing]
+    IDV[Identity validation] --> CP[Certificate profile]
+    CP --> SVC
+    SVC --> HSM[(Managed HSM keys)]
+    SVC -->|signature| CLI
+    CLI --> OUT[Signed artifact]
+    class DEV,CLI external
+    class SVC,CP azure
+    class IDV neutral
+    class HSM data
+    class OUT success
+            </pre>
+          </div>
+          <div class="legend">
+            <div class="legend-item"><span class="swatch tone-gray"></span>Your tools and identity</div>
+            <div class="legend-item"><span class="swatch tone-blue"></span>Artifact Signing resources</div>
+            <div class="legend-item"><span class="swatch tone-teal"></span>Managed key storage</div>
+            <div class="legend-item"><span class="swatch tone-green"></span>Result</div>
+          </div>
+          <ol>
+            <li><strong>Identity validation</strong> proves who you are. The validated name becomes the certificate subject.</li>
+            <li><strong>Certificate profile</strong> defines the trust model and generates the certificates the service signs with.</li>
+            <li><strong>Signing client</strong> (for example SignTool with the Artifact Signing dlib) hashes your file locally and calls the service with your Microsoft Entra identity.</li>
+            <li><strong>The service</strong> signs the digest with an HSM-protected key and returns the signature and certificate chain.</li>
+          </ol>
+        </section>
+
+        <section id="why" class="section-card reveal">
+          <h2>Why Teams Adopt It</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Challenge with self-managed certificates</th><th>How Artifact Signing addresses it</th></tr></thead>
+            <tbody>
+              <tr><td>Private keys on build machines or USB tokens</td><td>Keys are generated, stored, and used only in managed HSMs. Import and export aren't supported.</td></tr>
+              <tr><td>Annual renewals and surprise expirations</td><td>Certificates are renewed daily by the service.</td></tr>
+              <tr><td>Who is allowed to sign?</td><td>The <strong>Artifact Signing Certificate Profile Signer</strong> RBAC role controls signing per account or per profile.</td></tr>
+              <tr><td>Auditing signing activity</td><td>Every issued certificate is logged in the Azure portal, and diagnostic settings route signing transactions to a storage account, event hub, or partner solution.</td></tr>
+              <tr><td>Fragmented tooling per pipeline</td><td>One service behind SignTool, GitHub Actions, Azure Pipelines, and PowerShell.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="takeaway">
+            <h3>Key takeaway</h3>
+            <p>Artifact Signing turns code signing from a certificate you manage into an Azure resource you govern with identity and RBAC.</p>
+          </div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/concept-certificate-management" target="_blank" rel="noopener">Artifact Signing certificate management</a> &middot; <a href="https://learn.microsoft.com/azure/artifact-signing/how-to-sign-history" target="_blank" rel="noopener">Access signed transactions</a> &middot; <a href="https://azure.microsoft.com/products/artifact-signing" target="_blank" rel="noopener">Artifact Signing product page</a></div>
+        </section>
+
+        <section id="next" class="section-card reveal">
+          <h2>Next Steps</h2>
+          <ul>
+            <li>Refresh the fundamentals in <a href="code-signing-basics.html">How Code Signing Works</a>.</li>
+            <li>Jump to <a href="../labs/lab01-sign-with-signtool.html">Lab 01</a> if you already know code signing well.</li>
+          </ul>
+        </section>
+
+        <nav class="pager" aria-label="Workshop pagination">
+          <a class="prev" href="../index.html"><small>Previous</small><strong>&larr; Home</strong></a>
+          <a class="next" href="code-signing-basics.html"><small>Next</small><strong>How Code Signing Works &rarr;</strong></a>
+        </nav>
+      </main>
+
+      <aside class="toc" aria-label="Table of contents">
+        <h3>On This Page</h3>
+        <a href="#what-is">What Is Artifact Signing?</a>
+        <a href="#capabilities">Key Capabilities</a>
+        <a href="#mental-model">The Mental Model</a>
+        <a href="#why">Why Teams Adopt It</a>
+        <a href="#next">Next Steps</a>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="../assets/site.js"></script>
+</body>
+</html>

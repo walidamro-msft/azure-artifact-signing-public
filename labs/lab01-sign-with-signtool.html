@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lab 01: Set Up Artifact Signing and Sign with SignTool &middot; Azure Artifacts Signing</title>
+  <meta name="description" content="Create an Artifact Signing account, assign roles, create a certificate profile, install the Client Tools, and sign and verify a Windows executable with SignTool." />
+  <script>(function(){var t=localStorage.getItem("workshop-theme");document.documentElement.setAttribute("data-theme",(t==="light"||t==="dark")?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));})();</script>
+  <link rel="icon" type="image/svg+xml" href="../images/brand/artifact-signing-mark.svg" />
+  <link rel="stylesheet" href="../assets/site.css" />
+</head>
+<body data-root=".." data-active="lab01-sign-with-signtool">
+  <div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="../index.html">Home</a><span class="sep">/</span><a href="index.html">Labs</a><span class="sep">/</span><span>Lab 01</span>
+    </nav>
+
+    <header class="hero">
+      <h1>Lab 01: Set Up Artifact Signing and Sign with SignTool</h1>
+      <p class="subtitle">Create the Artifact Signing resources in the Azure portal, prepare a Windows signing machine, and sign and verify your first executable.</p>
+      <div class="badge-row"><span class="badge">Azure portal + PowerShell</span><span class="badge">L300</span><span class="badge">~40 min</span></div>
+    </header>
+
+    <div class="layout">
+      <main class="content">
+        <section id="scenario" class="section-card reveal">
+          <h2>Scenario and Objectives</h2>
+          <p>Contoso ships a Windows desktop tool, and users see <strong>Unknown publisher</strong> warnings when they install it. You replace the team's manually renewed certificate with Artifact Signing and sign a build from a developer workstation.</p>
+          <ul>
+            <li>Register the <code>Microsoft.CodeSigning</code> resource provider and create an Artifact Signing account.</li>
+            <li>Assign the Artifact Signing roles with least privilege.</li>
+            <li>Create a certificate profile from a completed identity validation.</li>
+            <li>Install the Artifact Signing Client Tools and create <code>metadata.json</code>.</li>
+            <li>Sign an executable with SignTool, then verify the signature and time stamp.</li>
+          </ul>
+          <div class="callout"><strong>Related topics:</strong> <a href="../topics/resources-and-roles.html">Resources and Roles</a> &middot; <a href="../topics/trust-models.html">Trust Models and Certificate Profiles</a> &middot; <a href="../topics/signing-integrations.html">Signing Integrations</a></div>
+        </section>
+
+        <section id="architecture" class="section-card reveal">
+          <h2>Architecture</h2>
+          <div class="diagram-wrap">
+            <pre class="mermaid">
+flowchart LR
+    YOU[You: az login] --> ST[SignTool + dlib]
+    EXE[HelloSigning.exe] --> ST
+    ST -->|digest| ACC[Artifact Signing account]
+    IV[Identity validation] --> CP[Certificate profile]
+    CP --> ACC
+    ST -->|time stamp| TSA[Microsoft TSA]
+    ST --> OUT[Signed EXE]
+    class YOU,EXE,ST external
+    class ACC,CP azure
+    class IV neutral
+    class TSA,OUT success
+            </pre>
+          </div>
+          <p class="diagram-caption">Gray: your workstation. Blue: Azure resources you create. Green: the time stamp service and the result.</p>
+        </section>
+
+        <section id="prerequisites" class="section-card reveal">
+          <h2>Prerequisites and Names</h2>
+          <ul>
+            <li>A <strong>paid</strong> Azure subscription (pay-as-you-go or enterprise agreement). Free, trial, and sponsored subscriptions aren't supported.</li>
+            <li><strong>Owner</strong>, or <strong>Contributor</strong> plus <strong>User Access Administrator</strong>, on the subscription or lab resource group so you can create resources and assign roles.</li>
+            <li>A <strong>Completed</strong> identity validation in the subscription. Identity validations are shared by every account in the subscription, so you can use one prepared before the session. If you need to create one, start it now: see <a href="../topics/trust-models.html#identity-validation">Identity Validation Requirements</a>.</li>
+            <li>A Windows 10 version 1809 or later, Windows 11, or Windows Server 2016 or later machine where you're a local administrator.</li>
+            <li><a href="https://learn.microsoft.com/cli/azure/install-azure-cli-windows" target="_blank" rel="noopener">Azure CLI</a> installed, and PowerShell 7 or Windows PowerShell 5.1.</li>
+          </ul>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Resource</th><th>Suggested name</th></tr></thead>
+            <tbody>
+              <tr><td>Resource group</td><td><code>rg-artifact-signing-labs</code></td></tr>
+              <tr><td>Region</td><td><code>East US</code> (endpoint <code>https://eus.codesigning.azure.net</code>)</td></tr>
+              <tr><td>Artifact Signing account (3&ndash;24 alphanumeric, globally unique)</td><td><code>assign&lt;suffix&gt;</code>, for example <code>assignjd4821</code></td></tr>
+              <tr><td>Certificate profile (5&ndash;100 alphanumeric)</td><td><code>lab01profile</code></td></tr>
+              <tr><td>Working folder</td><td><code>C:\ArtifactSigningLab</code></td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout warning"><strong>Important:</strong> Billing starts when you create the account and isn't pro-rated. Choose the <strong>Basic</strong> SKU for this lab, and plan to reuse the account in <a href="lab02-cicd-signing.html">Lab 02</a>.</div>
+        </section>
+
+        <section id="build" class="section-card reveal">
+          <h2>Build</h2>
+
+          <h3>Step 1: Register the Resource Provider</h3>
+          <ol>
+            <li>Sign in to the <a href="https://portal.azure.com/" target="_blank" rel="noopener">Azure portal</a>.</li>
+            <li>Search for and select <strong>Subscriptions</strong>, then select your lab subscription.</li>
+            <li>On the resource menu under <strong>Settings</strong>, select <strong>Resource providers</strong>.</li>
+            <li>Search for <code>Microsoft.CodeSigning</code>. If the status is <strong>NotRegistered</strong>, select it, select the ellipsis (<strong>...</strong>), and then select <strong>Register</strong>.</li>
+          </ol>
+          <p>Expected result: the status changes to <strong>Registered</strong>. The CLI equivalent is:</p>
+          <span class="code-label">Azure CLI (optional)</span>
+          <pre class="code" data-lang="bash">az login
+az account set --subscription "&lt;your-subscription-name-or-id&gt;"
+az provider register --namespace "Microsoft.CodeSigning"
+az provider show --namespace "Microsoft.CodeSigning" --query registrationState</pre>
+
+          <h3>Step 2: Create the Artifact Signing Account</h3>
+          <ol>
+            <li>Search for and select <strong>Artifact Signing Accounts</strong>, then select <strong>Create</strong>.</li>
+            <li>For <strong>Subscription</strong>, select your lab subscription.</li>
+            <li>For <strong>Resource group</strong>, select <strong>Create new</strong> and enter <code>rg-artifact-signing-labs</code>.</li>
+            <li>For <strong>Account name</strong>, enter <code>assign&lt;suffix&gt;</code>.</li>
+            <li>For <strong>Region</strong>, select <strong>East US</strong>.</li>
+            <li>For <strong>Pricing</strong>, select <strong>Basic</strong>.</li>
+            <li>Select <strong>Review + Create</strong>, then <strong>Create</strong>. When deployment finishes, select <strong>Go to resource</strong>.</li>
+          </ol>
+          <details class="solution">
+            <summary>Show the Azure CLI alternative</summary>
+            <pre class="code" data-lang="bash">az extension add --name artifact-signing
+az group create --name rg-artifact-signing-labs --location eastus
+az artifact-signing create -n assign&lt;suffix&gt; -l eastus -g rg-artifact-signing-labs --sku Basic
+az artifact-signing show -n assign&lt;suffix&gt; -g rg-artifact-signing-labs</pre>
+          </details>
+
+          <h3>Step 3: Assign the Artifact Signing Roles</h3>
+          <ol>
+            <li>In your Artifact Signing account, select <strong>Access control (IAM)</strong>.</li>
+            <li>Select <strong>Add</strong> &gt; <strong>Add role assignment</strong>.</li>
+            <li>Search for <code>Artifact Signing</code>, select <strong>Artifact Signing Certificate Profile Signer</strong>, and select <strong>Next</strong>.</li>
+            <li>Select <strong>Select members</strong>, choose your own user account, then select <strong>Review + assign</strong>.</li>
+            <li>If you need to create or manage an identity validation, repeat the steps for the <strong>Artifact Signing Identity Verifier</strong> role.</li>
+          </ol>
+          <p>Expected result: the <strong>Role assignments</strong> tab lists your account with the Signer role. Role assignments can take a few minutes to take effect.</p>
+          <div class="callout"><strong>Note:</strong> Owner and Contributor can't sign. The Signer role is always required, even for the account owner.</div>
+
+          <h3>Step 4: Confirm a Completed Identity Validation</h3>
+          <ol>
+            <li>In your account, under <strong>Objects</strong>, select <strong>Identity validations</strong>.</li>
+            <li>Select <strong>Organization</strong> (or <strong>Individual</strong>) and confirm that an identity validation shows the status <strong>Completed</strong>.</li>
+            <li>Note whether it's <strong>Public</strong> or <strong>Private</strong>. It decides which certificate profile types you can create in the next step.</li>
+          </ol>
+          <div class="callout"><strong>Note:</strong> If the list is empty and you need to start a validation, select <strong>New identity</strong>, choose <strong>Public</strong> or <strong>Private</strong>, and complete the form. Identity validation is available only in the portal. Continue with Step 5 after the status changes to <strong>Completed</strong>; you can do Steps 6&ndash;8 in the meantime.</div>
+
+          <h3>Step 5: Create a Certificate Profile</h3>
+          <ol>
+            <li>Under <strong>Objects</strong>, select <strong>Certificate profiles</strong>, then select <strong>Create</strong>.</li>
+            <li>Select <strong>Public Trust</strong> if your identity validation is Public, or <strong>Private Trust</strong> if it's Private.</li>
+            <li>For <strong>Certificate Profile Name</strong>, enter <code>lab01profile</code>.</li>
+            <li>Keep <strong>Program Type</strong> as <strong>None</strong>.</li>
+            <li>For <strong>Verified CN and O</strong>, select your completed identity validation. Leave <strong>Include street address</strong> and <strong>Include postal code</strong> cleared.</li>
+            <li>Review the <strong>Certificate Subject Preview</strong>, then select <strong>Create</strong>.</li>
+          </ol>
+          <p>Expected result: <code>lab01profile</code> appears with status <strong>Active</strong>.</p>
+
+          <h3>Step 6: Install the Artifact Signing Client Tools</h3>
+          <p>The Client Tools install SignTool from the Windows SDK, the .NET runtime, the Visual C++ Redistributable, and the Artifact Signing dlib.</p>
+          <ol>
+            <li>Open PowerShell <strong>as administrator</strong>.</li>
+            <li>Install the Client Tools with WinGet:</li>
+          </ol>
+          <span class="code-label">PowerShell (administrator)</span>
+          <pre class="code" data-lang="powershell">winget install -e --id Microsoft.Azure.ArtifactSigningClientTools</pre>
+          <details class="solution">
+            <summary>Show the MSI alternative (no WinGet)</summary>
+            <pre class="code" data-lang="powershell">$ProgressPreference = 'SilentlyContinue'
+Invoke-WebRequest -Uri "https://download.microsoft.com/download/70ad2c3b-761f-4aa9-a9de-e7405aa2b4c1/ArtifactSigningClientTools.msi" -OutFile .\ArtifactSigningClientTools.msi
+Start-Process msiexec.exe -Wait -ArgumentList '/I ArtifactSigningClientTools.msi /quiet'
+Remove-Item .\ArtifactSigningClientTools.msi</pre>
+          </details>
+          <ol start="3">
+            <li>Close and reopen PowerShell (a normal, non-administrator session is fine from here), then locate the x64 SignTool and dlib:</li>
+          </ol>
+          <span class="code-label">PowerShell</span>
+          <pre class="code" data-lang="powershell">$signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
+  Where-Object FullName -like '*\x64\*' | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+$dlib = Get-ChildItem "$env:LOCALAPPDATA\Microsoft", "${env:ProgramFiles}", "${env:ProgramFiles(x86)}" -Recurse -Filter Azure.CodeSigning.Dlib.dll -ErrorAction SilentlyContinue |
+  Where-Object FullName -like '*x64*' | Select-Object -First 1 -ExpandProperty FullName
+$signtool; $dlib</pre>
+          <p>Expected result: two paths, one ending in <code>\x64\signtool.exe</code> and one ending in <code>Azure.CodeSigning.Dlib.dll</code> in an x64 folder. The search can take a minute. If <code>$dlib</code> is empty, see <a href="#troubleshoot">Troubleshooting</a>.</p>
+
+          <h3>Step 7: Create metadata.json</h3>
+          <ol>
+            <li>Create the working folder and the metadata file. Replace <code>&lt;suffix&gt;</code> with your account suffix.</li>
+          </ol>
+          <span class="code-label">PowerShell</span>
+          <pre class="code" data-lang="powershell">New-Item -ItemType Directory -Force C:\ArtifactSigningLab | Out-Null
+@'
+{
+  "Endpoint": "https://eus.codesigning.azure.net",
+  "CodeSigningAccountName": "assign&lt;suffix&gt;",
+  "CertificateProfileName": "lab01profile",
+  "CorrelationId": "lab01",
+  "ExcludeCredentials": [
+    "EnvironmentCredential",
+    "ManagedIdentityCredential",
+    "WorkloadIdentityCredential",
+    "SharedTokenCacheCredential",
+    "VisualStudioCredential",
+    "VisualStudioCodeCredential",
+    "AzurePowerShellCredential",
+    "AzureDeveloperCliCredential",
+    "InteractiveBrowserCredential"
+  ]
+}
+'@ | Set-Content C:\ArtifactSigningLab\metadata.json</pre>
+          <div class="callout"><strong>Note:</strong> <code>ExcludeCredentials</code> leaves only <code>AzureCliCredential</code>, so the dlib uses your <code>az login</code> session. If you created the account in another region, change <code>Endpoint</code> to that region's URI from <a href="../topics/resources-and-roles.html#regions">Regions and Endpoints</a>.</div>
+
+          <h3>Step 8: Build a Test Executable</h3>
+          <ol>
+            <li>Compile a small console app with the C# compiler that ships with Windows:</li>
+          </ol>
+          <span class="code-label">PowerShell</span>
+          <pre class="code" data-lang="powershell">Set-Location C:\ArtifactSigningLab
+'class HelloSigning { static void Main() { System.Console.WriteLine("Hello from a signed app!"); } }' | Set-Content HelloSigning.cs
+&amp; "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" -nologo -out:HelloSigning.exe HelloSigning.cs
+.\HelloSigning.exe
+(Get-AuthenticodeSignature .\HelloSigning.exe).Status</pre>
+          <p>Expected result: <code>Hello from a signed app!</code> followed by <code>NotSigned</code>. You can sign any other unsigned <code>.exe</code> or <code>.dll</code> you build instead.</p>
+
+          <h3>Step 9: Sign with SignTool</h3>
+          <ol>
+            <li>Sign in with the account that holds the Signer role, and confirm the subscription:</li>
+          </ol>
+          <span class="code-label">PowerShell</span>
+          <pre class="code" data-lang="powershell">az login
+az account show --query "{name:name, user:user.name}"</pre>
+          <ol start="2">
+            <li>Sign the executable with a SHA-256 digest and an RFC 3161 time stamp:</li>
+          </ol>
+          <span class="code-label">PowerShell</span>
+          <pre class="code" data-lang="powershell">&amp; $signtool sign /v /debug /fd SHA256 /tr "http://timestamp.acs.microsoft.com" /td SHA256 `
+  /dlib $dlib /dmdf C:\ArtifactSigningLab\metadata.json C:\ArtifactSigningLab\HelloSigning.exe</pre>
+          <p>Expected result: the output ends with <code>Successfully signed: C:\ArtifactSigningLab\HelloSigning.exe</code> and <code>Number of files successfully Signed: 1</code>.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Switch</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>/fd SHA256</code></td><td>File digest algorithm</td></tr>
+              <tr><td><code>/tr</code>, <code>/td SHA256</code></td><td>RFC 3161 time stamp server and its digest algorithm</td></tr>
+              <tr><td><code>/dlib</code></td><td>Plugs the Artifact Signing dlib into SignTool</td></tr>
+              <tr><td><code>/dmdf</code></td><td>Passes <code>metadata.json</code> to the dlib</td></tr>
+              <tr><td><code>/v /debug</code></td><td>Verbose output for troubleshooting</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+
+        <section id="test" class="section-card reveal">
+          <h2>Test and Verify</h2>
+          <span class="code-label">PowerShell</span>
+          <pre class="code" data-lang="powershell">&amp; $signtool verify /pa /v C:\ArtifactSigningLab\HelloSigning.exe
+Get-AuthenticodeSignature C:\ArtifactSigningLab\HelloSigning.exe |
+  Format-List Status, @{n='Signer';e={$_.SignerCertificate.Subject}}, @{n='TimeStamper';e={$_.TimeStamperCertificate.Subject}}</pre>
+          <ul class="checklist">
+            <li>For a Public Trust profile, <code>signtool verify</code> reports <code>Successfully verified</code> and the chain ends at <strong>Microsoft Identity Verification Root Certificate Authority 2020</strong>.</li>
+            <li>The signer subject matches the <strong>Certificate Subject Preview</strong> from Step 5.</li>
+            <li>A time stamp is present (<code>The signature is timestamped</code> and a non-empty <code>TimeStamper</code>).</li>
+            <li>In File Explorer, <strong>Properties</strong> &gt; <strong>Digital Signatures</strong> for <code>HelloSigning.exe</code> shows your organization name.</li>
+            <li>In the portal, <strong>Certificate profiles</strong> &gt; <code>lab01profile</code> lists an <strong>Active</strong> certificate with a thumbprint matching the one in the SignTool output.</li>
+          </ul>
+          <div class="callout"><strong>Note:</strong> Private Trust certificates aren't trusted by default, so <code>signtool verify /pa</code> reports an untrusted root until you install the root certificate locally. See <a href="https://learn.microsoft.com/azure/artifact-signing/how-to-sign-ci-policy" target="_blank" rel="noopener">Sign a CI policy</a> for how to download it.</div>
+        </section>
+
+        <section id="stretch" class="section-card reveal">
+          <h2>Stretch Goals</h2>
+          <ul>
+            <li>Inspect the signer certificate's <strong>Enhanced Key Usage</strong> and find the profile-specific <code>1.3.6.1.4.1.311.97.</code> EKU described in <a href="../topics/certificate-management.html#eku">Durable Identity with the EKU</a>.</li>
+            <li>Narrow the Signer role to the certificate profile scope (see the command below), then remove the account-level assignment from Step 3.</li>
+            <li>Change one byte of the signed file (make a copy first) and run <code>signtool verify</code> again to see integrity checking fail.</li>
+          </ul>
+          <span class="code-label">Azure CLI</span>
+          <pre class="code" data-lang="bash">az role assignment create --assignee "&lt;your-user-object-id&gt;" \
+  --role "Artifact Signing Certificate Profile Signer" \
+  --scope "/subscriptions/&lt;subscription-id&gt;/resourceGroups/rg-artifact-signing-labs/providers/Microsoft.CodeSigning/codeSigningAccounts/assign&lt;suffix&gt;/certificateProfiles/lab01profile"</pre>
+        </section>
+
+        <section id="troubleshoot" class="section-card reveal">
+          <h2>Troubleshooting</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Symptom</th><th>Check</th></tr></thead>
+            <tbody>
+              <tr><td><code>403 Forbidden</code></td><td>The <code>Endpoint</code> matches the account region; you hold <strong>Artifact Signing Certificate Profile Signer</strong> (wait a few minutes after assigning); account and profile names in <code>metadata.json</code> are correct; the identity validation is <strong>Completed</strong> and the profile is <strong>Active</strong>.</td></tr>
+              <tr><td><code>No certificates were found that met all the given criteria</code></td><td>SignTool isn't loading the dlib. Check the <code>/dlib</code> path, the dlib file name, and that SignTool and the dlib are both x64.</td></tr>
+              <tr><td>SignTool fails silently with no error code</td><td>The .NET runtime required by the dlib isn't installed for SignTool's architecture. Reinstall the Client Tools.</td></tr>
+              <tr><td><code>SignerSign() failed</code> (0x80070032)</td><td>Use the latest SignTool from the Windows SDK. The 20348 SDK isn't supported.</td></tr>
+              <tr><td><code>401</code>, <code>CredentialUnavailableException</code>, or a sign-in prompt</td><td>Run <code>az login</code> again in the same session, and keep <code>ExcludeCredentials</code> so only <code>AzureCliCredential</code> is used.</td></tr>
+              <tr><td><code>$dlib</code> is empty after installing the Client Tools</td><td>Restart PowerShell or the machine, and search again. Or download <code>Microsoft.ArtifactSigning.Client</code> from NuGet, extract it, and use <code>bin\x64\Azure.CodeSigning.Dlib.dll</code>.</td></tr>
+              <tr><td>File doesn't show a <strong>Digital Signatures</strong> tab</td><td>Not all file types show the tab. Run <code>signtool verify /v /debug /pa &lt;file&gt;</code>.</td></tr>
+              <tr><td>Time stamping fails</td><td>Run <code>curl.exe -I http://timestamp.acs.microsoft.com</code>; a <code>200</code> status means the TSA is healthy. Check proxy and firewall rules.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/faq#common-error-codes-and-mitigations" target="_blank" rel="noopener">Common error codes and mitigations</a></div>
+        </section>
+
+        <section id="cleanup" class="section-card reveal">
+          <h2>Cleanup and References</h2>
+          <p>Keep the account and certificate profile if you continue to <a href="lab02-cicd-signing.html">Lab 02</a>. When you're done with both labs, delete the certificate profile and the account, or the whole resource group.</p>
+          <span class="code-label">Azure CLI</span>
+          <pre class="code" data-lang="bash">az group delete --name rg-artifact-signing-labs --yes --no-wait</pre>
+          <div class="callout warning"><strong>Important:</strong> The account bills a full month from creation, so deleting it early doesn't reduce the current month's charge, but it stops the next one. Deleting a certificate profile doesn't revoke certificates it already issued, and a recreated profile gets a new EKU.</div>
+          <div class="callout learn"><strong>Learn more:</strong> <a href="https://learn.microsoft.com/azure/artifact-signing/quickstart" target="_blank" rel="noopener">Quickstart: Set up Artifact Signing</a> &middot; <a href="https://learn.microsoft.com/azure/artifact-signing/how-to-signing-integrations#set-up-signtool-to-use-artifact-signing" target="_blank" rel="noopener">Set up SignTool to use Artifact Signing</a> &middot; <a href="https://learn.microsoft.com/azure/artifact-signing/tutorial-assign-roles" target="_blank" rel="noopener">Assign roles</a></div>
+        </section>
+
+        <nav class="pager" aria-label="Lab pagination">
+          <a class="prev" href="index.html"><small>Previous</small><strong>&larr; Labs Overview</strong></a>
+          <a class="next" href="lab02-cicd-signing.html"><small>Next</small><strong>Lab 02: Automate Signing in CI/CD &rarr;</strong></a>
+        </nav>
+      </main>
+
+      <aside class="toc" aria-label="Table of contents">
+        <h3>On This Page</h3>
+        <a href="#scenario">Scenario</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#prerequisites">Prerequisites</a>
+        <a href="#build">Build</a>
+        <a href="#test">Test and Verify</a>
+        <a href="#stretch">Stretch Goals</a>
+        <a href="#troubleshoot">Troubleshooting</a>
+        <a href="#cleanup">Cleanup</a>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="../assets/site.js"></script>
+</body>
+</html>
